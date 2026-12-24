@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  RefreshCw,
   Search,
   Settings,
   Star,
@@ -30,13 +31,19 @@ import {
   writeFolderMarks,
 } from "./load";
 import {
+  applyLocalUpdate,
+  checkLocalUpdates,
   fetchLocalDates,
   fetchLocalManifest,
   fetchLocalMarks,
+  installLocalShortcut,
   openLocalFolder,
   photoFromLocal,
   probeLocal,
   saveLocalMarks,
+  shutdownLocalServer,
+  waitForLocalRestart,
+  type LocalUpdateStatus,
 } from "./local";
 import { isSaved, readSaved } from "./persist";
 import { allTags, formatBytes, formatWhen, visiblePhotos } from "./query";
@@ -241,6 +248,84 @@ export function ExplorerApp() {
       cancel = true;
     };
   }, []);
+
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<LocalUpdateStatus | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [updateErr, setUpdateErr] = useState<string | null>(null);
+
+  async function runCheckUpdates(silent = false) {
+    if (!silent) {
+      setCheckingUpdates(true);
+      setUpdateErr(null);
+      setUpdateMsg(null);
+    }
+    try {
+      const next = await checkLocalUpdates();
+      setUpdateStatus(next);
+    } catch (err) {
+      if (!silent) setUpdateErr(err instanceof Error ? err.message : "Could not check updates.");
+    } finally {
+      if (!silent) setCheckingUpdates(false);
+    }
+  }
+
+  async function runApplyUpdate() {
+    setApplyingUpdate(true);
+    setUpdateErr(null);
+    setUpdateMsg("Pulling latest code from GitHub…");
+    try {
+      const res = await applyLocalUpdate();
+      if (!res.ok) {
+        setUpdateErr(res.message);
+        setUpdateMsg(null);
+        setApplyingUpdate(false);
+        return;
+      }
+      setUpdateMsg(res.depsChanged ? "Updated! Reinstalling dependencies & restarting…" : res.message);
+      const back = await waitForLocalRestart();
+      if (back) {
+        window.location.reload();
+      } else {
+        setUpdateErr("Updated, but restart timed out. Relaunch Drift Hall.");
+        setApplyingUpdate(false);
+      }
+    } catch (err) {
+      setUpdateErr(err instanceof Error ? err.message : "Update failed.");
+      setUpdateMsg(null);
+      setApplyingUpdate(false);
+    }
+  }
+
+  async function runInstallShortcut() {
+    setUpdateErr(null);
+    try {
+      const res = await installLocalShortcut();
+      setUpdateMsg(`Desktop icon pinned: ${res.path}`);
+    } catch (err) {
+      setUpdateErr(err instanceof Error ? err.message : "Could not create desktop shortcut.");
+    }
+  }
+
+  async function runShutdown() {
+    try {
+      await shutdownLocalServer();
+      useExplorer.getState().toastMessage("Local server stopped. You can close this window.");
+      setUpdateOpen(false);
+    } catch {
+      useExplorer.getState().toastMessage("Could not stop local server.");
+    }
+  }
+
+  useEffect(() => {
+    if (state.runtime !== "local") return;
+    const t = window.setTimeout(() => {
+      void runCheckUpdates(true);
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, [state.runtime]);
 
   useEffect(() => {
     if (state.runtime !== "local") return;
@@ -531,6 +616,22 @@ export function ExplorerApp() {
           <button type="button" className={btn} aria-pressed={state.hintOpen} onClick={() => state.patch({ hintOpen: true })}>
             Help
           </button>
+          {state.runtime === "local" ? (
+            <button
+              type="button"
+              className={`${btn} ${updateStatus?.updateAvailable ? "border-fg bg-fg/10" : ""}`}
+              aria-label="Updates and Desktop Icon"
+              onClick={() => {
+                setUpdateOpen(true);
+                void runCheckUpdates(false);
+              }}
+            >
+              <RefreshCw className="size-3.5" aria-hidden />
+              {updateStatus?.updateAvailable
+                ? `Update (${updateStatus.behindCount})`
+                : updateStatus?.currentSha || "Updates"}
+            </button>
+          ) : null}
           <button
             type="button"
             className={btn}
@@ -823,6 +924,119 @@ export function ExplorerApp() {
           {state.toast}
         </p>
       ) : null}
+
+      {state.runtime === "local" && updateOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          onClick={() => !applyingUpdate && setUpdateOpen(false)}
+        >
+          <div
+            className="w-full max-w-md space-y-4 rounded-lg border border-line bg-surface/95 p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg leading-tight">Updates &amp; Desktop Icon</h2>
+                <p className="text-xs text-muted">
+                  GitHub · {updateStatus?.branch || "main"} · {updateStatus?.installMode?.toUpperCase() || "—"}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={btn}
+                disabled={applyingUpdate}
+                onClick={() => setUpdateOpen(false)}
+                aria-label="Close"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border border-line bg-bg/60 px-3 py-2 text-sm">
+              <span className="text-muted">Installed version</span>
+              <code className="font-mono text-xs">{updateStatus?.currentSha || "checking…"}</code>
+            </div>
+
+            {checkingUpdates ? (
+              <p className="text-sm text-muted">Checking GitHub for updates…</p>
+            ) : null}
+
+            {!checkingUpdates && updateStatus?.error ? (
+              <p className="rounded-md border border-line bg-bg/60 px-3 py-2 text-xs text-muted">{updateStatus.error}</p>
+            ) : null}
+
+            {!checkingUpdates && updateStatus && !updateStatus.error && !updateStatus.updateAvailable ? (
+              <p className="text-sm text-muted">Up to date with GitHub ({updateStatus.latestSha}).</p>
+            ) : null}
+
+            {!checkingUpdates && updateStatus?.updateAvailable ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">
+                  {updateStatus.behindCount} new commit{updateStatus.behindCount === 1 ? "" : "s"} →{" "}
+                  <code className="font-mono text-xs">{updateStatus.latestSha}</code>
+                </p>
+                {updateStatus.commits.length > 0 ? (
+                  <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-md border border-line bg-bg/60 p-2 text-xs">
+                    {updateStatus.commits.map((c) => (
+                      <div key={c.sha} className="flex items-baseline justify-between gap-2 border-b border-line/60 pb-1 last:border-0 last:pb-0">
+                        <span className="min-w-0 truncate">
+                          <code className="mr-1.5 font-mono text-muted">{c.sha}</code>
+                          {c.message}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-muted">{c.date}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {updateMsg ? <p className="text-xs text-fg">{updateMsg}</p> : null}
+            {updateErr ? <p className="text-xs text-red-400">{updateErr}</p> : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={checkingUpdates || applyingUpdate}
+                  onClick={() => void runCheckUpdates(false)}
+                >
+                  <RefreshCw className="size-3.5" aria-hidden />
+                  Check
+                </button>
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={applyingUpdate}
+                  onClick={() => void runInstallShortcut()}
+                >
+                  Pin Icon
+                </button>
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={applyingUpdate}
+                  onClick={() => void runShutdown()}
+                >
+                  Quit
+                </button>
+              </div>
+              {updateStatus?.updateAvailable ? (
+                <button
+                  type="button"
+                  className={`${btn} border-fg bg-fg text-bg`}
+                  disabled={applyingUpdate || checkingUpdates || updateStatus.dirty}
+                  onClick={() => void runApplyUpdate()}
+                >
+                  {applyingUpdate ? "Updating…" : "Update & Restart"}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {dragOver ? (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-bg/80">
           <p className="font-display text-3xl text-brass">Drop a folder of photos</p>

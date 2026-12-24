@@ -9,6 +9,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import exifr from "exifr";
+import { applyUpdate, checkForUpdates } from "./updater.mjs";
+import { installDesktopShortcut } from "./install-shortcut.mjs";
 
 const IMAGE = /\.(jpe?g|png|webp|gif|avif)$/i;
 const HEIC = /\.(heic|heif)$/i;
@@ -371,13 +373,64 @@ function marksPath() {
   return currentFolder ? path.join(currentFolder, "DriftHall", "marks.json") : null;
 }
 
+function isAllowedLocalRequest(req) {
+  const host = String(req.headers?.host ?? "").split(":")[0].trim().toLowerCase();
+  if (host && host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") {
+    return false;
+  }
+  const origin = req.headers?.origin;
+  if (origin) {
+    try {
+      const parsed = new URL(String(origin));
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+      const oh = parsed.hostname.toLowerCase();
+      if (oh !== "127.0.0.1" && oh !== "localhost") return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 async function handle(req, res) {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   if (!url.pathname.startsWith("/api/local/")) return false;
   const method = (req.method ?? "GET").toUpperCase();
 
+  if (method === "POST" && !isAllowedLocalRequest(req)) {
+    sendJson(res, 403, { error: "Blocked non-local request origin." });
+    return true;
+  }
+
   if (url.pathname === "/api/local/status" && method === "GET") {
     sendJson(res, 200, statusBody());
+    return true;
+  }
+
+  if (url.pathname === "/api/local/update/check" && method === "GET") {
+    const status = await checkForUpdates();
+    sendJson(res, 200, status);
+    return true;
+  }
+
+  if (url.pathname === "/api/local/update/apply" && method === "POST") {
+    const result = await applyUpdate();
+    sendJson(res, result.ok ? 200 : 400, result);
+    if (result.ok && result.needsRestart) {
+      setTimeout(() => process.exit(75), 250);
+    }
+    return true;
+  }
+
+  if (url.pathname === "/api/local/shortcut" && method === "POST") {
+    const result = installDesktopShortcut();
+    sendJson(res, 200, result);
+    return true;
+  }
+
+  if (url.pathname === "/api/local/shutdown" && method === "POST") {
+    sendJson(res, 200, { ok: true });
+    setTimeout(() => process.exit(0), 200);
     return true;
   }
 

@@ -1,8 +1,8 @@
 import { i as __toESM } from "../_runtime.mjs";
 import { K as require_react, b as require_jsx_runtime } from "../_libs/@tanstack/react-router+[...].mjs";
-import { _ as CircleHelp, b as Building2, c as Search, d as Image, f as FolderOpen, g as Cylinder, h as Download, i as Upload, l as Orbit, m as EyeOff, n as Wind, o as Star, p as Eye, r as Waypoints, s as SlidersHorizontal, t as X, u as LayoutGrid, v as ChevronRight, x as Bookmark, y as ChevronLeft } from "../_libs/lucide-react.mjs";
+import { a as Settings, c as FolderOpen, d as Download, f as ChevronRight, i as Star, l as Eye, m as Bookmark, n as Upload, o as Search, p as ChevronLeft, s as RefreshCw, t as X, u as EyeOff } from "../_libs/lucide-react.mjs";
 import { t as create } from "../_libs/zustand.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/routes-DDioHFra.js
+//#region node_modules/.nitro/vite/services/ssr/assets/routes-CqHTv78c.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 var __defProp = Object.defineProperty;
@@ -39,9 +39,9 @@ var MODE_ORDER = [
 	"maze"
 ];
 var MODE_LABEL = {
-	grid: "Date grid",
-	gallery: "Gallery",
-	float: "Float",
+	grid: "By date",
+	gallery: "Rooms",
+	float: "Floating",
 	tunnel: "Tunnel",
 	spiral: "Spiral",
 	maze: "Maze"
@@ -301,6 +301,7 @@ var demoPhotos = [
 	name: item.file,
 	folder: "Demo library",
 	url: `/demo/${item.file}`,
+	thumb: `/demo/${item.file}`,
 	bytes: item.bytes,
 	mtime: Date.parse(`${item.taken}T12:00:00`),
 	taken: Date.parse(`${item.taken}T12:00:00`),
@@ -383,7 +384,7 @@ var useExplorer = create((set, get) => ({
 	photos: demoPhotos,
 	marks: {},
 	albums: [],
-	mode: "grid",
+	mode: "gallery",
 	surface: "space",
 	sort: "oldest",
 	groupBy: "date",
@@ -397,13 +398,20 @@ var useExplorer = create((set, get) => ({
 	cols: 6,
 	size: 1.7,
 	speed: 1,
-	fog: .018,
-	quality: "fast",
+	fog: .012,
+	quality: "sharp",
+	glow: false,
+	stylized: false,
+	settingsOpen: false,
 	autoGlide: false,
 	folderName: "Demo library",
 	source: "demo",
+	runtime: "web",
+	localFolder: "",
+	libraryEpoch: 0,
 	writable: false,
 	busy: "",
+	pendingDates: false,
 	toast: "",
 	selectedId: null,
 	aimId: null,
@@ -413,6 +421,7 @@ var useExplorer = create((set, get) => ({
 	focusId: null,
 	focusNonce: 0,
 	helpOpen: false,
+	hintOpen: false,
 	drawerOpen: false,
 	booting: true,
 	setMode: (mode) => set({
@@ -487,10 +496,75 @@ var useExplorer = create((set, get) => ({
 			aimId: null,
 			booting: false,
 			busy: "",
-			omitted: 0
+			pendingDates: false,
+			omitted: 0,
+			loadedTextures: 0,
+			libraryEpoch: get().libraryEpoch + 1
 		});
+	},
+	applyTaken: (epoch, updates) => {
+		const state = get();
+		if (epoch !== state.libraryEpoch) return;
+		let changed = false;
+		const photos = state.photos.map((photo) => {
+			const taken = updates[photo.id];
+			if (taken == null || taken === photo.taken) return photo;
+			changed = true;
+			return {
+				...photo,
+				taken
+			};
+		});
+		set(changed ? {
+			photos,
+			pendingDates: false
+		} : { pendingDates: false });
 	}
 }));
+var SETTINGS_KEY = "drift-hall-settings";
+var MODES = [
+	"grid",
+	"gallery",
+	"float",
+	"tunnel",
+	"spiral",
+	"maze"
+];
+function readHallSettings() {
+	if (typeof window === "undefined") return null;
+	try {
+		const raw = localStorage.getItem(SETTINGS_KEY);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object") return null;
+		const row = parsed;
+		const next = {};
+		if (typeof row.glow === "boolean") next.glow = row.glow;
+		if (typeof row.stylized === "boolean") next.stylized = row.stylized;
+		if (row.mode && MODES.includes(row.mode)) next.mode = row.mode;
+		if (row.surface === "space" || row.surface === "index") next.surface = row.surface;
+		if (row.quality === "fast" || row.quality === "sharp") next.quality = row.quality;
+		return next;
+	} catch {
+		return null;
+	}
+}
+function loadHallSettings() {
+	const saved = readHallSettings();
+	if (saved) useExplorer.setState(saved);
+}
+function writeHallSettings() {
+	const state = useExplorer.getState();
+	try {
+		localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+			glow: state.glow,
+			stylized: state.stylized,
+			mode: state.mode,
+			surface: state.surface,
+			quality: state.quality
+		}));
+	} catch {}
+}
 if (typeof window !== "undefined") {
 	let timer = 0;
 	useExplorer.subscribe((state, previous) => {
@@ -504,6 +578,10 @@ if (typeof window !== "undefined") {
 				albums: current.albums
 			});
 		}, 400);
+	});
+	useExplorer.subscribe((state, previous) => {
+		if (state.glow === previous.glow && state.stylized === previous.stylized && state.mode === previous.mode && state.surface === previous.surface && state.quality === previous.quality) return;
+		writeHallSettings();
 	});
 }
 var IMAGE = /\.(jpe?g|png|webp|gif|avif)$/i;
@@ -547,37 +625,50 @@ async function photosFromFiles(files, onProgress) {
 	const images = files.filter((file) => IMAGE.test(file.name) && !file.name.startsWith("."));
 	const capped = images.length > 2e3;
 	const queue = images.slice(0, 2e3);
-	const photos = new Array(queue.length);
-	let cursor = 0;
-	let done = 0;
-	async function worker() {
-		while (cursor < queue.length) {
-			const index = cursor;
-			cursor += 1;
-			const file = queue[index];
-			const taken = await readTaken(file) ?? file.lastModified;
-			photos[index] = {
-				id: `${file.name}|${file.size}|${file.lastModified}`,
-				name: file.name,
-				folder: folderOf(file),
-				url: URL.createObjectURL(file),
-				bytes: file.size,
-				mtime: file.lastModified,
-				taken,
-				caption: "",
-				blobUrl: true
-			};
-			done += 1;
-			if (done % 12 === 0 || done === queue.length) onProgress(`Reading dates ${done} of ${queue.length}`);
-		}
-	}
-	onProgress(queue.length ? `Reading dates 0 of ${queue.length}` : "No images in that folder");
-	await Promise.all(Array.from({ length: Math.min(6, Math.max(queue.length, 1)) }, () => worker()));
+	const photos = queue.map((file) => {
+		const url = URL.createObjectURL(file);
+		return {
+			id: `${file.name}|${file.size}|${file.lastModified}`,
+			name: file.name,
+			folder: folderOf(file),
+			url,
+			thumb: url,
+			bytes: file.size,
+			mtime: file.lastModified,
+			taken: file.lastModified,
+			caption: "",
+			blobUrl: true
+		};
+	});
+	onProgress(queue.length ? `Opening ${queue.length} photos` : "No images in that folder");
 	return {
-		photos: photos.filter(Boolean),
+		photos,
+		files: queue,
 		skippedHeic,
 		capped
 	};
+}
+/** Camera dates fill in after the hall is already up, so a big folder does not sit on a blank wait. */
+async function enrichTakenDates(photos, files) {
+	const updates = {};
+	let cursor = 0;
+	let changed = false;
+	async function worker() {
+		while (cursor < photos.length) {
+			const index = cursor;
+			cursor += 1;
+			const file = files[index];
+			const photo = photos[index];
+			if (!file || !photo) continue;
+			const taken = await readTaken(file) ?? photo.taken;
+			if (Math.abs(taken - photo.taken) > 6e4) {
+				updates[photo.id] = taken;
+				changed = true;
+			}
+		}
+	}
+	await Promise.all(Array.from({ length: Math.min(6, Math.max(photos.length, 1)) }, () => worker()));
+	return changed ? updates : null;
 }
 async function walkEntry(entry, folder, out) {
 	if (entry.name.startsWith(".") || entry.name === "DriftHall") return;
@@ -684,44 +775,207 @@ async function directoryPermission(dir, mode, request) {
 		return false;
 	}
 }
-var MODE_ICON = {
-	grid: LayoutGrid,
-	gallery: Building2,
-	float: Wind,
-	tunnel: Cylinder,
-	spiral: Orbit,
-	maze: Waypoints
-};
+function thumbUrl(relative, width, mtime) {
+	return `/api/local/thumb?p=${encodeURIComponent(relative)}&w=${width}&v=${Math.round(mtime)}`;
+}
+function photoFromLocal(item) {
+	return {
+		id: item.id,
+		name: item.name,
+		folder: item.folder,
+		url: thumbUrl(item.relative, 960, item.mtime),
+		thumb: thumbUrl(item.relative, 320, item.mtime),
+		localRef: item.relative,
+		bytes: item.bytes,
+		mtime: item.mtime,
+		taken: item.taken,
+		caption: "",
+		blobUrl: false
+	};
+}
+async function readJson(response) {
+	const text = await response.text();
+	try {
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
+}
+async function probeLocal() {
+	try {
+		const response = await fetch("/api/local/status");
+		const body = await readJson(response);
+		if (!response.ok || body?.local !== true) return null;
+		return body;
+	} catch {
+		return null;
+	}
+}
+async function openLocalFolder(input) {
+	const response = await fetch("/api/local/open", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(input)
+	});
+	const body = await readJson(response);
+	if (!body?.local) throw new Error("The folder starter is not running.");
+	if (!response.ok) throw new Error(body.error || "That folder could not be opened.");
+	return body;
+}
+async function fetchLocalManifest() {
+	const response = await fetch("/api/local/manifest");
+	const body = await readJson(response);
+	if (!response.ok || !body?.photos) throw new Error("Could not read that folder.");
+	return body;
+}
+async function fetchLocalDates() {
+	const response = await fetch("/api/local/dates");
+	const body = await readJson(response);
+	if (!response.ok || !body?.updates) return [];
+	return body.updates;
+}
+async function fetchLocalMarks() {
+	try {
+		const response = await fetch("/api/local/marks");
+		if (response.status === 404) return null;
+		const body = await readJson(response);
+		return isSaved(body) ? body : null;
+	} catch {
+		return null;
+	}
+}
+async function saveLocalMarks(payload) {
+	const response = await fetch("/api/local/marks", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(payload)
+	});
+	if (!response.ok) {
+		const body = await readJson(response);
+		throw new Error(body?.error || "Could not write marks.");
+	}
+}
+async function checkLocalUpdates() {
+	const response = await fetch("/api/local/update/check", { cache: "no-store" });
+	const body = await readJson(response);
+	if (!response.ok || !body) throw new Error("Could not check GitHub for updates.");
+	return body;
+}
+async function applyLocalUpdate() {
+	const body = await readJson(await fetch("/api/local/update/apply", { method: "POST" }));
+	if (!body) throw new Error("Update request failed.");
+	return body;
+}
+async function installLocalShortcut() {
+	const response = await fetch("/api/local/shortcut", { method: "POST" });
+	const body = await readJson(response);
+	if (!response.ok || !body?.ok) throw new Error(body?.error || "Could not create desktop shortcut.");
+	return body;
+}
+async function shutdownLocalServer() {
+	await fetch("/api/local/shutdown", { method: "POST" });
+}
+async function waitForLocalRestart(maxWaitMs = 45e3) {
+	const start = Date.now();
+	await new Promise((r) => setTimeout(r, 1200));
+	while (Date.now() - start < maxWaitMs) {
+		if ((await probeLocal())?.local) return true;
+		await new Promise((r) => setTimeout(r, 700));
+	}
+	return false;
+}
+var HINT_KEY = "drift-hall-hint";
+function librarySummary(count, capped, skippedHeic) {
+	const parts = [`${count} photos`];
+	if (capped) parts.push("stopped at 2,000");
+	if (skippedHeic) parts.push(`skipped ${skippedHeic} HEIC`);
+	return parts.join(" · ");
+}
 async function ingestFiles(files, folderName, writable) {
 	useExplorer.getState().patch({
-		busy: "Reading dates…",
+		busy: "Opening photos…",
 		booting: useExplorer.getState().photos.length === 0
 	});
 	try {
-		const { photos, skippedHeic, capped } = await photosFromFiles(files, (message) => {
+		const { photos, files: used, skippedHeic, capped } = await photosFromFiles(files, (message) => {
 			useExplorer.getState().patch({ busy: message });
 		});
 		if (!photos.length) {
 			useExplorer.getState().patch({
 				busy: "",
-				booting: false
+				booting: false,
+				pendingDates: false
 			});
 			useExplorer.getState().toastMessage(skippedHeic ? "Those look like HEIC files. Export JPEG, PNG, or WebP — this browser cannot show HEIC." : "No JPEG, PNG, WebP, GIF, or AVIF images were found.");
 			return null;
 		}
 		useExplorer.getState().replaceLibrary(photos, folderName, "folder", writable);
-		const parts = [`${photos.length} photos`];
-		if (capped) parts.push("stopped at 2,000");
-		if (skippedHeic) parts.push(`skipped ${skippedHeic} HEIC`);
-		return parts.join(" · ");
+		const epoch = useExplorer.getState().libraryEpoch;
+		useExplorer.getState().patch({ pendingDates: true });
+		enrichTakenDates(photos, used).then((updates) => {
+			if (useExplorer.getState().libraryEpoch !== epoch) return;
+			if (updates) {
+				useExplorer.getState().applyTaken(epoch, updates);
+				useExplorer.getState().toastMessage("Picture dates updated.");
+			} else useExplorer.getState().patch({ pendingDates: false });
+		}).catch(() => {
+			if (useExplorer.getState().libraryEpoch === epoch) useExplorer.getState().patch({ pendingDates: false });
+		});
+		return librarySummary(photos.length, capped, skippedHeic);
 	} catch {
 		useExplorer.getState().patch({
 			busy: "",
-			booting: false
+			booting: false,
+			pendingDates: false
 		});
 		useExplorer.getState().toastMessage("Could not read those photos.");
 		return null;
 	}
+}
+async function loadLocalLibrary() {
+	useExplorer.getState().patch({
+		busy: "Reading the folder…",
+		booting: useExplorer.getState().photos.length === 0
+	});
+	const manifest = await fetchLocalManifest();
+	const marks = await fetchLocalMarks();
+	if (marks) useExplorer.getState().mergeSaved(marks);
+	const photos = manifest.photos.map(photoFromLocal);
+	if (!photos.length) {
+		useExplorer.getState().patch({
+			busy: "",
+			booting: false,
+			pendingDates: false,
+			localFolder: manifest.folder
+		});
+		useExplorer.getState().toastMessage(manifest.skippedHeic ? "Those look like HEIC files. Export JPEG, PNG, or WebP and try again." : "No JPEG, PNG, WebP, GIF, or AVIF images were found in that folder.");
+		return null;
+	}
+	useExplorer.getState().replaceLibrary(photos, manifest.name || "Folder", "folder", manifest.writable);
+	const epoch = useExplorer.getState().libraryEpoch;
+	useExplorer.getState().patch({
+		pendingDates: true,
+		localFolder: manifest.folder,
+		runtime: "local"
+	});
+	fetchLocalDates().then((updates) => {
+		if (useExplorer.getState().libraryEpoch !== epoch) return;
+		const current = new Map(useExplorer.getState().photos.map((photo) => [photo.id, photo.taken]));
+		const map = {};
+		let shifted = false;
+		for (const item of updates) {
+			const prev = current.get(item.id);
+			if (prev == null) continue;
+			map[item.id] = item.taken;
+			if (Math.abs(prev - item.taken) > 6e4) shifted = true;
+		}
+		useExplorer.getState().applyTaken(epoch, map);
+		if (shifted) useExplorer.getState().toastMessage("Picture dates updated.");
+	}).catch(() => {
+		if (useExplorer.getState().libraryEpoch === epoch) useExplorer.getState().patch({ pendingDates: false });
+	});
+	const message = librarySummary(photos.length, manifest.capped, manifest.skippedHeic);
+	return marks ? `${message} · loaded DriftHall/marks.json` : message;
 }
 async function loadDirectory(dir) {
 	useExplorer.getState().patch({
@@ -745,13 +999,24 @@ function ExplorerApp() {
 	const [resume, setResume] = (0, import_react.useState)(null);
 	const [tagDraft, setTagDraft] = (0, import_react.useState)("");
 	const [albumDraft, setAlbumDraft] = (0, import_react.useState)("");
+	const [pathDraft, setPathDraft] = (0, import_react.useState)("");
+	const pathInput = (0, import_react.useRef)(null);
+	const folderSeen = (0, import_react.useRef)("");
 	const dragDepth = (0, import_react.useRef)(0);
+	(0, import_react.useEffect)(() => {
+		loadHallSettings();
+		try {
+			if (localStorage.getItem(HINT_KEY) !== "1") useExplorer.getState().patch({ hintOpen: true });
+		} catch {
+			useExplorer.getState().patch({ hintOpen: true });
+		}
+	}, []);
 	(0, import_react.useEffect)(() => {
 		const canvas = canvasRef.current;
 		if (!canvas) return;
 		let handle = null;
 		let cancel = false;
-		import("./world-B6e3Qryo.mjs").then((mod) => {
+		import("./world-KGub4ePu.mjs").then((mod) => {
 			if (cancel) return;
 			handle = mod.mountWorld(canvas);
 		});
@@ -766,6 +1031,42 @@ function ExplorerApp() {
 			const saved = await readSaved();
 			if (cancel) return;
 			if (saved) useExplorer.getState().mergeSaved(saved);
+			const status = await probeLocal();
+			if (cancel) return;
+			if (status?.local) {
+				folderSeen.current = status.folder ?? "";
+				useExplorer.getState().patch({
+					runtime: "local",
+					localFolder: status.folder ?? ""
+				});
+				if (status.folder) {
+					setPathDraft(status.folder);
+					try {
+						const message = await loadLocalLibrary();
+						if (cancel) return;
+						if (message) useExplorer.getState().toastMessage(message);
+						else useExplorer.getState().patch({
+							booting: false,
+							busy: ""
+						});
+					} catch {
+						if (!cancel) {
+							useExplorer.getState().patch({
+								booting: false,
+								busy: "",
+								pendingDates: false
+							});
+							useExplorer.getState().toastMessage("Could not read the saved folder.");
+						}
+					}
+					return;
+				}
+				if (!cancel) useExplorer.getState().patch({
+					booting: false,
+					busy: ""
+				});
+				return;
+			}
 			const dir = await storedDirectory();
 			if (cancel) return;
 			if (dir && await directoryPermission(dir, "read", false)) {
@@ -795,6 +1096,97 @@ function ExplorerApp() {
 			cancel = true;
 		};
 	}, []);
+	const [updateOpen, setUpdateOpen] = (0, import_react.useState)(false);
+	const [updateStatus, setUpdateStatus] = (0, import_react.useState)(null);
+	const [checkingUpdates, setCheckingUpdates] = (0, import_react.useState)(false);
+	const [applyingUpdate, setApplyingUpdate] = (0, import_react.useState)(false);
+	const [updateMsg, setUpdateMsg] = (0, import_react.useState)(null);
+	const [updateErr, setUpdateErr] = (0, import_react.useState)(null);
+	async function runCheckUpdates(silent = false) {
+		if (!silent) {
+			setCheckingUpdates(true);
+			setUpdateErr(null);
+			setUpdateMsg(null);
+		}
+		try {
+			const next = await checkLocalUpdates();
+			setUpdateStatus(next);
+		} catch (err) {
+			if (!silent) setUpdateErr(err instanceof Error ? err.message : "Could not check updates.");
+		} finally {
+			if (!silent) setCheckingUpdates(false);
+		}
+	}
+	async function runApplyUpdate() {
+		setApplyingUpdate(true);
+		setUpdateErr(null);
+		setUpdateMsg("Pulling latest code from GitHub…");
+		try {
+			const res = await applyLocalUpdate();
+			if (!res.ok) {
+				setUpdateErr(res.message);
+				setUpdateMsg(null);
+				setApplyingUpdate(false);
+				return;
+			}
+			setUpdateMsg(res.depsChanged ? "Updated! Reinstalling dependencies & restarting…" : res.message);
+			if (await waitForLocalRestart()) window.location.reload();
+			else {
+				setUpdateErr("Updated, but restart timed out. Relaunch Drift Hall.");
+				setApplyingUpdate(false);
+			}
+		} catch (err) {
+			setUpdateErr(err instanceof Error ? err.message : "Update failed.");
+			setUpdateMsg(null);
+			setApplyingUpdate(false);
+		}
+	}
+	async function runInstallShortcut() {
+		setUpdateErr(null);
+		try {
+			const res = await installLocalShortcut();
+			setUpdateMsg(`Desktop icon pinned: ${res.path}`);
+		} catch (err) {
+			setUpdateErr(err instanceof Error ? err.message : "Could not create desktop shortcut.");
+		}
+	}
+	async function runShutdown() {
+		try {
+			await shutdownLocalServer();
+			useExplorer.getState().toastMessage("Local server stopped. You can close this window.");
+			setUpdateOpen(false);
+		} catch {
+			useExplorer.getState().toastMessage("Could not stop local server.");
+		}
+	}
+	(0, import_react.useEffect)(() => {
+		if (state.runtime !== "local") return;
+		const t = window.setTimeout(() => {
+			runCheckUpdates(true);
+		}, 3e3);
+		return () => window.clearTimeout(t);
+	}, [state.runtime]);
+	(0, import_react.useEffect)(() => {
+		if (state.runtime !== "local") return;
+		const timer = window.setInterval(() => {
+			probeLocal().then((status) => {
+				const next = status?.folder ?? "";
+				if (!next || next === folderSeen.current) return;
+				folderSeen.current = next;
+				setPathDraft(next);
+				loadLocalLibrary().then((message) => {
+					if (message) useExplorer.getState().toastMessage(message);
+				}).catch(() => {
+					useExplorer.getState().patch({
+						busy: "",
+						booting: false,
+						pendingDates: false
+					});
+				});
+			});
+		}, 2500);
+		return () => window.clearInterval(timer);
+	}, [state.runtime]);
 	(0, import_react.useEffect)(() => {
 		const hasFiles = (event) => [...event.dataTransfer?.types ?? []].includes("Files");
 		const onEnter = (event) => {
@@ -844,6 +1236,33 @@ function ExplorerApp() {
 		};
 	}, []);
 	async function openFolder() {
+		if (useExplorer.getState().runtime === "local") {
+			try {
+				useExplorer.getState().patch({ busy: "Choose a folder…" });
+				const status = await openLocalFolder({ pick: true });
+				if (status.error || !status.folder) {
+					useExplorer.getState().patch({
+						busy: "",
+						drawerOpen: true
+					});
+					useExplorer.getState().toastMessage(status.error || "Choose a folder to fill the hall.");
+					window.setTimeout(() => pathInput.current?.focus(), 40);
+					return;
+				}
+				folderSeen.current = status.folder;
+				setPathDraft(status.folder);
+				const message = await loadLocalLibrary();
+				if (message) useExplorer.getState().toastMessage(message);
+			} catch (error) {
+				useExplorer.getState().patch({
+					busy: "",
+					booting: false,
+					pendingDates: false
+				});
+				useExplorer.getState().toastMessage(error instanceof Error ? error.message : "Could not open that folder.");
+			}
+			return;
+		}
 		if (!supportsDirectoryPicker()) {
 			folderInput.current?.click();
 			return;
@@ -931,27 +1350,61 @@ function ExplorerApp() {
 		});
 	}
 	async function saveIntoFolder() {
+		const payload = {
+			version: 1,
+			marks: state.marks,
+			albums: state.albums
+		};
 		try {
-			await writeFolderMarks({
-				version: 1,
-				marks: state.marks,
-				albums: state.albums
-			});
+			if (state.runtime === "local") await saveLocalMarks(payload);
+			else await writeFolderMarks(payload);
 			state.toastMessage("Wrote DriftHall/marks.json. The photos themselves were not modified.");
 		} catch (error) {
 			state.toastMessage(error instanceof Error ? error.message : "Could not write marks.");
 		}
 	}
+	async function usePastedPath(event) {
+		event.preventDefault();
+		const path = pathDraft.trim();
+		if (!path) return;
+		try {
+			useExplorer.getState().patch({ busy: "Opening that folder…" });
+			const status = await openLocalFolder({ path });
+			if (!status.folder) {
+				useExplorer.getState().patch({ busy: "" });
+				useExplorer.getState().toastMessage(status.error || "That folder could not be opened.");
+				return;
+			}
+			folderSeen.current = status.folder;
+			setPathDraft(status.folder);
+			const message = await loadLocalLibrary();
+			if (message) useExplorer.getState().toastMessage(message);
+		} catch (error) {
+			useExplorer.getState().patch({
+				busy: "",
+				booting: false,
+				pendingDates: false
+			});
+			useExplorer.getState().toastMessage(error instanceof Error ? error.message : "Could not open that folder.");
+		}
+	}
 	const selected = state.photos.find((photo) => photo.id === state.selectedId) ?? null;
-	const aimed = state.photos.find((photo) => photo.id === state.aimId) ?? null;
 	const tags = allTags(state.marks);
-	const cursor = Math.max(0, visible.findIndex((photo) => photo.id === (state.selectedId ?? state.aimId)));
-	const stripStart = Math.max(0, Math.min(cursor - 6, Math.max(visible.length - 16, 0)));
-	const strip = visible.slice(stripStart, stripStart + 16);
-	const walking = state.mode === "gallery" || state.mode === "maze";
+	function chooseView(id) {
+		if (id === "index") state.setSurface("index");
+		else state.setMode(id);
+		state.patch({ settingsOpen: false });
+	}
+	function dismissHint() {
+		state.patch({ hintOpen: false });
+		try {
+			localStorage.setItem(HINT_KEY, "1");
+		} catch {}
+	}
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 		className: "relative h-dvh w-full overflow-hidden bg-bg text-fg",
 		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadMeter, {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", {
 				ref: canvasRef,
 				className: "absolute inset-0 z-0 h-full w-full",
@@ -979,131 +1432,98 @@ function ExplorerApp() {
 				}
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-				className: "absolute inset-x-0 top-0 z-30 flex flex-col gap-2 px-3 pt-3",
+				className: "absolute inset-x-0 top-0 z-30 flex flex-wrap items-center gap-2 px-3 pt-3",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center gap-2",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "min-w-0",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "font-display text-xl leading-none tracking-tight",
-							children: "Drift Hall"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "truncate text-xs text-muted",
-							children: state.busy ? state.busy : state.photos.length === 0 ? "Opening the demo library" : state.source === "demo" ? "Sample library · open a folder for your own" : state.folderName || "Library"
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ml-auto flex items-center gap-1.5",
-						children: [
-							resume ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								className: btn,
-								onClick: () => void resumeFolder(),
-								children: "Resume"
-							}) : null,
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								className: btn,
-								onClick: () => void openFolder(),
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderOpen, {
-										className: "size-4",
-										"aria-hidden": true
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "hidden sm:inline",
-										children: "Open folder"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "sm:hidden",
-										children: "Open"
-									})
-								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								className: btn,
-								"aria-pressed": state.drawerOpen,
-								onClick: () => state.patch({ drawerOpen: !state.drawerOpen }),
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, {
-									className: "size-4",
-									"aria-hidden": true
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "hidden md:inline",
-									children: "Library"
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								className: btn,
-								"aria-pressed": state.helpOpen,
-								onClick: () => state.patch({ helpOpen: !state.helpOpen }),
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleHelp, {
-									className: "size-4",
-									"aria-hidden": true
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "sr-only",
-									children: "Help"
-								})]
-							})
-						]
+					className: "min-w-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "font-display text-xl leading-none tracking-tight",
+						children: "Drift Hall"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "truncate text-xs text-muted",
+						children: state.busy ? state.busy : state.pendingDates ? "Reading dates" : state.photos.length === 0 ? "Opening pictures" : state.source === "demo" ? "Sample pictures" : state.folderName || "Pictures"
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex max-w-full items-center gap-1 overflow-x-auto pb-1",
+					className: "ml-auto flex flex-wrap items-center gap-1.5",
 					children: [
-						MODE_ORDER.map((mode, index) => {
-							const Icon = MODE_ICON[mode];
-							const on = state.mode === mode && state.surface === "space";
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								title: `${MODE_LABEL[mode]} (${index + 1})`,
-								"aria-pressed": on,
-								className: `${btn} shrink-0 ${on ? onBtn : ""}`,
-								onClick: () => state.setMode(mode),
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, {
-									className: "size-4",
-									"aria-hidden": true
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "hidden md:inline",
-									children: MODE_LABEL[mode]
-								})]
-							}, mode);
-						}),
+						resume ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: btn,
+							onClick: () => void resumeFolder(),
+							children: "Resume"
+						}) : null,
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							className: `${btn} shrink-0 ${state.surface === "index" ? onBtn : ""}`,
-							"aria-pressed": state.surface === "index",
-							onClick: () => state.setSurface(state.surface === "index" ? "space" : "index"),
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image, {
+							className: btn,
+							onClick: () => void openFolder(),
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderOpen, {
 								className: "size-4",
 								"aria-hidden": true
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "hidden md:inline",
-								children: "Index"
-							})]
+							}), "Open"]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "ml-auto hidden shrink-0 items-center px-2 text-xs tracking-[0.18em] text-brass sm:flex",
-							children: state.heading
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: btn,
+							"aria-pressed": state.surface === "index",
+							onClick: () => state.setSurface(state.surface === "index" ? "space" : "index"),
+							children: state.surface === "index" ? "Back" : "All photos"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: btn,
+							"aria-pressed": state.drawerOpen,
+							onClick: () => state.patch({ drawerOpen: !state.drawerOpen }),
+							children: "Pictures"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: btn,
+							"aria-pressed": state.hintOpen,
+							onClick: () => state.patch({ hintOpen: true }),
+							children: "Help"
+						}),
+						state.runtime === "local" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: `${btn} ${updateStatus?.updateAvailable ? "border-fg bg-fg/10" : ""}`,
+							"aria-label": "Updates and Desktop Icon",
+							onClick: () => {
+								setUpdateOpen(true);
+								runCheckUpdates(false);
+							},
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, {
+								className: "size-3.5",
+								"aria-hidden": true
+							}), updateStatus?.updateAvailable ? `Update (${updateStatus.behindCount})` : updateStatus?.currentSha || "Updates"]
+						}) : null,
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: btn,
+							"aria-pressed": state.settingsOpen,
+							"aria-label": "Settings",
+							onClick: () => state.patch({
+								settingsOpen: !state.settingsOpen,
+								hintOpen: false
+							}),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, {
+								className: "size-4",
+								"aria-hidden": true
+							})
 						})
 					]
 				})]
 			}),
-			state.surface === "space" && !state.helpOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "pointer-events-none absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "relative size-8",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute top-0 left-1/2 h-2.5 w-px -translate-x-1/2 bg-brass shadow-[0_0_8px_#d4a574]" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute bottom-0 left-1/2 h-2.5 w-px -translate-x-1/2 bg-brass shadow-[0_0_8px_#d4a574]" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute top-1/2 left-0 h-px w-2.5 -translate-y-1/2 bg-brass shadow-[0_0_8px_#d4a574]" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute top-1/2 right-0 h-px w-2.5 -translate-y-1/2 bg-brass shadow-[0_0_8px_#d4a574]" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute top-1/2 left-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brass" })
-					]
-				}), aimed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "mt-2 max-w-56 truncate text-center text-xs text-fg/90",
-					children: aimed.caption || aimed.name
-				}) : null]
+			state.hintOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "absolute inset-x-3 top-36 z-30 mx-auto flex max-w-md items-center gap-3 rounded-md border border-line bg-surface/95 px-3 py-2 text-sm shadow-lg",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "min-w-0 flex-1",
+					children: "Walk with W A S D. Drag to look. Click a picture. Esc opens settings."
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					className: btn,
+					onClick: dismissHint,
+					children: "Got it"
+				})]
 			}) : null,
+			state.surface === "space" && !state.settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pointer-events-none absolute top-1/2 left-1/2 z-10 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg/70" }) : null,
 			state.surface === "index" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 				className: "absolute inset-0 z-20 overflow-y-auto bg-bg/95 px-3 pt-32 pb-8",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -1113,9 +1533,11 @@ function ExplorerApp() {
 						className: "overflow-hidden rounded-md border border-line bg-surface text-left",
 						onClick: () => state.requestFocus(photo.id),
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-							src: photo.url,
+							src: photo.thumb,
 							alt: "",
-							className: "aspect-square w-full object-cover"
+							className: "aspect-square w-full object-cover",
+							loading: "lazy",
+							decoding: "async"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "block truncate px-2 py-1.5 text-xs text-muted",
 							children: formatWhen(photo.taken)
@@ -1123,84 +1545,19 @@ function ExplorerApp() {
 					}, photo.id))
 				}), !state.booting && !visible.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyFilter, {}) : null]
 			}) : null,
-			state.surface === "space" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "absolute inset-x-0 bottom-16 z-20 px-3",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "pointer-events-none mb-1 hidden items-center justify-between text-[11px] text-muted md:flex",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.mode === "maze" ? "WASD walk · lamp follows your look · Q R turn · E inspect · F star" : walking ? "WASD walk · drag or double-click to look · Q R turn · E inspect · F star" : "WASD fly · drag or double-click to look · Space up · C down · E inspect · F star" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-						visible.length,
-						" showing",
-						state.loadedTextures ? ` · ${state.loadedTextures} sharp` : "",
-						state.omitted ? ` · ${state.omitted} outside the maze` : ""
-					] })]
-				}), visible.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "mb-2 flex items-center gap-2",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							className: btn,
-							onClick: () => step(-1),
-							"aria-label": "Previous photo",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "size-4" })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-							className: "h-11 min-w-0 flex-1",
-							type: "range",
-							min: 0,
-							max: Math.max(visible.length - 1, 0),
-							value: Math.min(cursor, Math.max(visible.length - 1, 0)),
-							"aria-label": "Scrub by date",
-							onChange: (event) => {
-								const photo = visible[Number(event.target.value)];
-								if (photo) state.requestFocus(photo.id);
-							}
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							className: btn,
-							onClick: () => step(1),
-							"aria-label": "Next photo",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "size-4" })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "hidden w-28 shrink-0 text-right text-xs text-muted sm:block",
-							children: formatWhen(visible[Math.min(cursor, visible.length - 1)].taken)
-						})
-					]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "flex gap-1.5 overflow-x-auto pb-1",
-					children: strip.map((photo, index) => {
-						const on = photo.id === (state.selectedId ?? state.aimId);
-						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							title: `${photo.name} · ${formatWhen(photo.taken)}`,
-							className: `h-14 w-14 shrink-0 overflow-hidden rounded-md border ${on ? "border-brass" : "border-line"}`,
-							onClick: () => state.requestFocus(photo.id),
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-								src: photo.url,
-								alt: "",
-								className: "h-full w-full object-cover",
-								loading: index < 8 ? "eager" : "lazy"
-							})
-						}, photo.id);
-					})
-				})] }) : state.booting ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyFilter, {})]
+			state.surface === "space" && !state.booting && !visible.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "absolute top-36 left-1/2 z-20 -translate-x-1/2",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyFilter, {})
 			}) : null,
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: `${selected || state.drawerOpen || state.helpOpen ? "hidden" : "absolute bottom-[15.5rem] left-3 z-20 grid grid-cols-3 gap-1 md:hidden"}`,
+				className: `${selected || state.drawerOpen || state.settingsOpen ? "hidden" : "absolute bottom-6 left-3 z-20 grid grid-cols-3 gap-1 md:hidden"}`,
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hold, {
-						code: "KeyQ",
-						label: "Q"
-					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hold, {
 						code: "KeyW",
 						label: "W"
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hold, {
-						code: "KeyR",
-						label: "R"
-					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hold, {
 						code: "KeyA",
 						label: "A"
@@ -1212,23 +1569,80 @@ function ExplorerApp() {
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hold, {
 						code: "KeyD",
 						label: "D"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hold, {
-						code: "KeyC",
-						label: "C"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hold, {
-						code: "Space",
-						label: "Up"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-						type: "button",
-						className: pad,
-						onClick: () => state.patch({ helpOpen: true }),
-						children: "?"
 					})
 				]
 			}),
+			state.settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
+				className: "absolute top-0 right-0 z-40 flex h-full w-[min(100%,22rem)] flex-col gap-5 overflow-y-auto border-l border-line bg-surface/95 p-4 pt-6 backdrop-blur-md",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "font-display text-2xl",
+							children: "Settings"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: btn,
+							onClick: () => state.patch({ settingsOpen: false }),
+							"aria-label": "Close settings",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-4" })
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "mb-2 text-xs text-muted",
+						children: "View"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap gap-1.5",
+						children: [MODE_ORDER.map((mode) => {
+							const on = state.surface === "space" && state.mode === mode;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: `${chip} ${on ? onBtn : ""}`,
+								"aria-pressed": on,
+								onClick: () => chooseView(mode),
+								children: MODE_LABEL[mode]
+							}, mode);
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: `${chip} ${state.surface === "index" ? onBtn : ""}`,
+							"aria-pressed": state.surface === "index",
+							onClick: () => chooseView("index"),
+							children: "All photos"
+						})]
+					})] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "flex min-h-11 items-center justify-between gap-3 text-sm",
+						children: ["Glow", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "checkbox",
+							className: "size-4",
+							checked: state.glow,
+							onChange: (event) => state.patch({ glow: event.target.checked })
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "flex min-h-11 items-center justify-between gap-3 text-sm",
+						children: ["Dreamy colors", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "checkbox",
+							className: "size-4",
+							checked: state.stylized,
+							onChange: (event) => state.patch({ stylized: event.target.checked })
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "flex min-h-11 items-center justify-between gap-3 text-sm",
+						children: ["Sharper pictures", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "checkbox",
+							className: "size-4",
+							checked: state.quality === "sharp",
+							onChange: (event) => state.patch({ quality: event.target.checked ? "sharp" : "fast" })
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs leading-relaxed text-muted",
+						children: "These choices stay on this computer. Esc closes this panel."
+					})
+				]
+			}) : null,
 			state.drawerOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
 				className: "absolute top-0 left-0 z-40 flex h-full w-[min(100%,22rem)] flex-col gap-4 overflow-y-auto border-r border-line bg-surface/95 p-4 pt-6 backdrop-blur-md",
 				children: [
@@ -1236,12 +1650,12 @@ function ExplorerApp() {
 						className: "flex items-center justify-between",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 							className: "font-display text-2xl",
-							children: "Library"
+							children: "Pictures"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							className: btn,
 							onClick: () => state.patch({ drawerOpen: false }),
-							"aria-label": "Close library",
+							"aria-label": "Close pictures",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-4" })
 						})]
 					}),
@@ -1251,15 +1665,31 @@ function ExplorerApp() {
 							visible.length,
 							" of ",
 							state.photos.length || 0,
-							" photos"
+							" pictures",
+							state.runtime === "local" && state.localFolder ? ` · ${state.localFolder}` : ""
 						]
 					}),
+					state.runtime === "local" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						className: "flex gap-1.5",
+						onSubmit: (event) => void usePastedPath(event),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							ref: pathInput,
+							className: field,
+							value: pathDraft,
+							placeholder: "Paste a folder path",
+							onChange: (event) => setPathDraft(event.target.value)
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "submit",
+							className: btn,
+							children: "Use"
+						})]
+					}) : null,
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
 						className: "relative block",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "pointer-events-none absolute top-3 left-3 size-4 text-muted" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 							className: `${field} pl-9`,
 							value: state.query,
-							placeholder: "Search name, place, tag, note",
+							placeholder: "Search",
 							onChange: (event) => state.patch({ query: event.target.value })
 						})]
 					}),
@@ -1327,21 +1757,6 @@ function ExplorerApp() {
 							onChange: (event) => state.patch({ showHidden: event.target.checked })
 						}), "Show hidden"]
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-						className: "flex flex-col gap-1 text-xs text-muted",
-						children: ["Gallery rooms grouped by", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-							className: field,
-							value: state.groupBy,
-							onChange: (event) => state.patch({ groupBy: event.target.value }),
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-								value: "date",
-								children: "Date"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-								value: "folder",
-								children: "Folder"
-							})]
-						})]
-					}),
 					tags.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "flex flex-wrap gap-1.5",
 						children: tags.map((tag) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -1363,88 +1778,100 @@ function ExplorerApp() {
 							}), album]
 						}, album))
 					}) : null,
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-						className: "flex flex-col gap-1 text-xs text-muted",
-						children: [
-							"Fog ",
-							state.fog.toFixed(3),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-								type: "range",
-								min: 0,
-								max: .05,
-								step: .001,
-								value: state.fog,
-								onChange: (event) => state.patch({ fog: Number(event.target.value) })
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-						className: "flex flex-col gap-1 text-xs text-muted",
-						children: [
-							"Speed ",
-							state.speed.toFixed(2),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-								type: "range",
-								min: .4,
-								max: 2.2,
-								step: .05,
-								value: state.speed,
-								onChange: (event) => state.patch({ speed: Number(event.target.value) })
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-						className: "flex flex-col gap-1 text-xs text-muted",
-						children: [
-							"Grid columns ",
-							state.cols,
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-								type: "range",
-								min: 2,
-								max: 10,
-								step: 1,
-								value: state.cols,
-								onChange: (event) => state.patch({ cols: Number(event.target.value) })
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-						className: "flex flex-col gap-1 text-xs text-muted",
-						children: [
-							"Photo size ",
-							state.size.toFixed(2),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-								type: "range",
-								min: .9,
-								max: 2.8,
-								step: .05,
-								value: state.size,
-								onChange: (event) => state.patch({ size: Number(event.target.value) })
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex gap-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							className: `${btn} ${state.quality === "fast" ? onBtn : ""}`,
-							onClick: () => state.patch({ quality: "fast" }),
-							children: "Fast textures"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							className: `${btn} ${state.quality === "sharp" ? onBtn : ""}`,
-							onClick: () => state.patch({ quality: "sharp" }),
-							children: "Sharp"
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", {
+						className: "rounded-md border border-line px-3 py-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", {
+							className: "cursor-pointer py-2 text-sm",
+							children: "More options"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-col gap-4 pt-2",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "flex flex-col gap-1 text-xs text-muted",
+									children: ["Group rooms by", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+										className: field,
+										value: state.groupBy,
+										onChange: (event) => state.patch({ groupBy: event.target.value }),
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+											value: "date",
+											children: "Date"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+											value: "folder",
+											children: "Folder"
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "flex flex-col gap-1 text-xs text-muted",
+									children: [
+										"Fog ",
+										state.fog.toFixed(3),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "range",
+											min: 0,
+											max: .05,
+											step: .001,
+											value: state.fog,
+											onChange: (event) => state.patch({ fog: Number(event.target.value) })
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "flex flex-col gap-1 text-xs text-muted",
+									children: [
+										"Speed ",
+										state.speed.toFixed(2),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "range",
+											min: .4,
+											max: 2.2,
+											step: .05,
+											value: state.speed,
+											onChange: (event) => state.patch({ speed: Number(event.target.value) })
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "flex flex-col gap-1 text-xs text-muted",
+									children: [
+										"Columns ",
+										state.cols,
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "range",
+											min: 2,
+											max: 10,
+											step: 1,
+											value: state.cols,
+											onChange: (event) => state.patch({ cols: Number(event.target.value) })
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "flex flex-col gap-1 text-xs text-muted",
+									children: [
+										"Picture size ",
+										state.size.toFixed(2),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "range",
+											min: .9,
+											max: 2.8,
+											step: .05,
+											value: state.size,
+											onChange: (event) => state.patch({ size: Number(event.target.value) })
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "flex min-h-11 items-center gap-2 text-sm",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "checkbox",
+										className: "size-4",
+										checked: state.autoGlide,
+										onChange: (event) => state.patch({ autoGlide: event.target.checked })
+									}), "Drift forward on your own"]
+								})
+							]
 						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-						className: "flex min-h-11 items-center gap-2 text-sm",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-							type: "checkbox",
-							className: "size-4",
-							checked: state.autoGlide,
-							onChange: (event) => state.patch({ autoGlide: event.target.checked })
-						}), "Auto-glide in fly modes"]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "mt-2 flex flex-col gap-2 border-t border-line pt-4",
@@ -1453,13 +1880,13 @@ function ExplorerApp() {
 								type: "button",
 								className: btn,
 								onClick: exportMarks,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "size-4" }), " Export marks"]
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "size-4" }), " Export notes"]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
 								className: btn,
 								onClick: () => importInput.current?.click(),
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "size-4" }), " Import marks"]
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "size-4" }), " Import notes"]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
@@ -1469,9 +1896,9 @@ function ExplorerApp() {
 								onClick: () => void saveIntoFolder(),
 								children: "Save into folder"
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "text-xs leading-relaxed text-muted",
-								children: ["Marks are kept in this browser. Saving into a folder writes a sidecar, never the original files.", state.writable ? "" : " Drag, drop, and the basic picker cannot write back."]
+								children: "Stars and notes stay in this browser. Save into folder writes a small notes file beside the pictures. The pictures themselves are not changed."
 							})
 						]
 					})
@@ -1487,12 +1914,11 @@ function ExplorerApp() {
 				onClose: () => state.patch({ selectedId: null }),
 				onStep: step
 			}) : null,
-			state.helpOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Help, { onClose: () => state.patch({ helpOpen: false }) }) : null,
 			state.booting && state.photos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-6",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "rounded-md border border-line bg-surface/95 px-4 py-3 font-display text-lg",
-					children: "Opening the demo library"
+					children: "Opening pictures"
 				})
 			}) : null,
 			state.busy && !state.booting ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
@@ -1503,6 +1929,145 @@ function ExplorerApp() {
 				className: "absolute bottom-40 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-md border border-line bg-surface px-3 py-2 text-center text-sm shadow-lg",
 				children: state.toast
 			}) : null,
+			state.runtime === "local" && updateOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm",
+				onClick: () => !applyingUpdate && setUpdateOpen(false),
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "w-full max-w-md space-y-4 rounded-lg border border-line bg-surface/95 p-5 shadow-2xl",
+					onClick: (e) => e.stopPropagation(),
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-start justify-between gap-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+								className: "font-display text-lg leading-tight",
+								children: "Updates & Desktop Icon"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-muted",
+								children: [
+									"GitHub · ",
+									updateStatus?.branch || "main",
+									" · ",
+									updateStatus?.installMode?.toUpperCase() || "—"
+								]
+							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: btn,
+								disabled: applyingUpdate,
+								onClick: () => setUpdateOpen(false),
+								"aria-label": "Close",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+									className: "size-4",
+									"aria-hidden": true
+								})
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between rounded-md border border-line bg-bg/60 px-3 py-2 text-sm",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-muted",
+								children: "Installed version"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+								className: "font-mono text-xs",
+								children: updateStatus?.currentSha || "checking…"
+							})]
+						}),
+						checkingUpdates ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-sm text-muted",
+							children: "Checking GitHub for updates…"
+						}) : null,
+						!checkingUpdates && updateStatus?.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "rounded-md border border-line bg-bg/60 px-3 py-2 text-xs text-muted",
+							children: updateStatus.error
+						}) : null,
+						!checkingUpdates && updateStatus && !updateStatus.error && !updateStatus.updateAvailable ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+							className: "text-sm text-muted",
+							children: [
+								"Up to date with GitHub (",
+								updateStatus.latestSha,
+								")."
+							]
+						}) : null,
+						!checkingUpdates && updateStatus?.updateAvailable ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-sm font-medium",
+								children: [
+									updateStatus.behindCount,
+									" new commit",
+									updateStatus.behindCount === 1 ? "" : "s",
+									" →",
+									" ",
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+										className: "font-mono text-xs",
+										children: updateStatus.latestSha
+									})
+								]
+							}), updateStatus.commits.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "max-h-44 space-y-1.5 overflow-y-auto rounded-md border border-line bg-bg/60 p-2 text-xs",
+								children: updateStatus.commits.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-baseline justify-between gap-2 border-b border-line/60 pb-1 last:border-0 last:pb-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "min-w-0 truncate",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+											className: "mr-1.5 font-mono text-muted",
+											children: c.sha
+										}), c.message]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "shrink-0 text-[11px] text-muted",
+										children: c.date
+									})]
+								}, c.sha))
+							}) : null]
+						}) : null,
+						updateMsg ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-fg",
+							children: updateMsg
+						}) : null,
+						updateErr ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-red-400",
+							children: updateErr
+						}) : null,
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center gap-1.5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										className: btn,
+										disabled: checkingUpdates || applyingUpdate,
+										onClick: () => void runCheckUpdates(false),
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, {
+											className: "size-3.5",
+											"aria-hidden": true
+										}), "Check"]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										className: btn,
+										disabled: applyingUpdate,
+										onClick: () => void runInstallShortcut(),
+										children: "Pin Icon"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										className: btn,
+										disabled: applyingUpdate,
+										onClick: () => void runShutdown(),
+										children: "Quit"
+									})
+								]
+							}), updateStatus?.updateAvailable ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: `${btn} border-fg bg-fg text-bg`,
+								disabled: applyingUpdate || checkingUpdates || updateStatus.dirty,
+								onClick: () => void runApplyUpdate(),
+								children: applyingUpdate ? "Updating…" : "Update & Restart"
+							}) : null]
+						})
+					]
+				})
+			}) : null,
 			dragOver ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "absolute inset-0 z-50 flex items-center justify-center bg-bg/80",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
@@ -1511,6 +2076,30 @@ function ExplorerApp() {
 				})
 			}) : null
 		]
+	});
+}
+function LoadMeter() {
+	const busy = useExplorer((s) => s.busy);
+	const pendingDates = useExplorer((s) => s.pendingDates);
+	const loaded = useExplorer((s) => s.loadedTextures);
+	const count = useExplorer((s) => s.photos.length);
+	const target = Math.min(12, count);
+	const warming = loaded > 0 && target > 0 && loaded < target;
+	if (!(Boolean(busy) || pendingDates || warming)) return null;
+	const label = busy || (pendingDates ? "Matching camera dates" : "Bringing pictures into the hall");
+	const determinate = warming && !busy;
+	const width = determinate ? Math.max(8, Math.round(loaded / target * 100)) : 38;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-x-0 top-0 z-50 h-1 overflow-hidden bg-line/80",
+		role: "progressbar",
+		"aria-label": label,
+		"aria-valuemin": 0,
+		"aria-valuemax": 100,
+		"aria-valuenow": determinate ? width : void 0,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: `h-full bg-tide ${determinate ? "" : "tide-slide"}`,
+			style: { width: `${width}%` }
+		})
 	});
 }
 function EmptyFilter() {
@@ -1534,7 +2123,7 @@ function Hold({ code, label }) {
 	});
 }
 function Inspector({ photo, tagDraft, albumDraft, albums, onTagDraft, onAlbumDraft, onClose, onStep }) {
-	const mark = useExplorer((s) => s.marks[photo.id] ?? emptyMark());
+	const mark = useExplorer((s) => s.marks[photo.id]) ?? emptyMark();
 	const toggleStar = useExplorer((s) => s.toggleStar);
 	const toggleHidden = useExplorer((s) => s.toggleHidden);
 	const setNote = useExplorer((s) => s.setNote);
@@ -1549,7 +2138,7 @@ function Inspector({ photo, tagDraft, albumDraft, albums, onTagDraft, onAlbumDra
 				className: "mb-2 flex items-start gap-2",
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-						src: photo.url,
+						src: photo.thumb,
 						alt: "",
 						className: "h-16 w-16 rounded-md object-cover"
 					}),
@@ -1690,84 +2279,6 @@ function Inspector({ photo, tagDraft, albumDraft, albums, onTagDraft, onAlbumDra
 				}, album))
 			})
 		]
-	});
-}
-function Help({ onClose }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "absolute inset-0 z-[60] flex items-end justify-center bg-bg/70 p-3 md:items-center",
-		role: "dialog",
-		"aria-label": "How to use Drift Hall",
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "max-h-[80%] w-full max-w-lg overflow-y-auto rounded-md border border-line bg-surface p-5",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mb-3 flex items-start justify-between gap-3",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-					className: "font-display text-3xl tracking-tight",
-					children: "How to walk the hall"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					className: btn,
-					onClick: onClose,
-					"aria-label": "Close help",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-4" })
-				})]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "space-y-3 text-sm leading-relaxed text-fg/90",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Open a folder from your computer. Photos stay on this machine — nothing is uploaded. Dates come from the camera’s EXIF when it exists, otherwise from the file date." }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-							className: "font-medium text-brass",
-							children: "Date grid"
-						}),
-						" lines pictures up by month.",
-						" ",
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-							className: "font-medium text-brass",
-							children: "Gallery"
-						}),
-						" hangs them in rooms you can walk, grouped by year or by folder. ",
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-							className: "font-medium text-brass",
-							children: "Float"
-						}),
-						",",
-						" ",
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-							className: "font-medium text-brass",
-							children: "Tunnel"
-						}),
-						", and",
-						" ",
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-							className: "font-medium text-brass",
-							children: "Spiral"
-						}),
-						" are fly-throughs.",
-						" ",
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-							className: "font-medium text-brass",
-							children: "Maze"
-						}),
-						" puts frames on the walls of a generated plan."
-					] }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "WASD or arrows move. A strafes left, D right. Drag to look, or double-click to capture the mouse. Q and R turn. Shift sprints. In fly modes, Space rises and C or Ctrl drops. Gallery and maze keep you at eye height." }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Keys 1–6 switch modes. E flies to the picture under the crosshair. F stars it. [ and ] step through the filter. I opens the contact sheet. H is this panel." }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
-						"Stars, tags, notes, albums, and hiding are saved in this browser. If you open the folder with editing allowed, “Save into folder” writes ",
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-brass",
-							children: "DriftHall/marks.json"
-						}),
-						" beside the files. Originals are never rewritten. Drag-and-drop and the classic picker cannot write that file."
-					] }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-muted",
-						children: "HEIC is skipped. Up to 2,000 images load at once; lower the fog if a long grid disappears into the distance. The sample library uses Unsplash photos served as ordinary JPEGs so you can try every room before pointing at your own folder. The fly-throughs and walkable rooms take their cue from floating galleries and museum viewers — this one is built for a folder you already have."
-					})
-				]
-			})]
-		})
 	});
 }
 var btn = "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-md border border-line bg-surface/90 px-2.5 text-sm text-fg backdrop-blur-sm hover:border-brass/70 disabled:cursor-not-allowed disabled:opacity-40";

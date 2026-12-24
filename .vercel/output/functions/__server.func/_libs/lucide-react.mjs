@@ -92,42 +92,6 @@ var Bookmark = createLucideIcon("bookmark", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Building2 = createLucideIcon("building-2", [
-	["path", {
-		d: "M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z",
-		key: "1b4qmf"
-	}],
-	["path", {
-		d: "M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2",
-		key: "i71pzd"
-	}],
-	["path", {
-		d: "M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2",
-		key: "10jefs"
-	}],
-	["path", {
-		d: "M10 6h4",
-		key: "1itunk"
-	}],
-	["path", {
-		d: "M10 10h4",
-		key: "tcdvrf"
-	}],
-	["path", {
-		d: "M10 14h4",
-		key: "kelpxr"
-	}],
-	["path", {
-		d: "M10 18h4",
-		key: "1ulq68"
-	}]
-]);
-/**
-* @license lucide-react v0.510.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
 var ChevronLeft = createLucideIcon("chevron-left", [["path", {
 	d: "m15 18-6-6 6-6",
 	key: "1wnfg3"
@@ -141,44 +105,6 @@ var ChevronLeft = createLucideIcon("chevron-left", [["path", {
 var ChevronRight = createLucideIcon("chevron-right", [["path", {
 	d: "m9 18 6-6-6-6",
 	key: "mthhwq"
-}]]);
-/**
-* @license lucide-react v0.510.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var CircleHelp = createLucideIcon("circle-help", [
-	["circle", {
-		cx: "12",
-		cy: "12",
-		r: "10",
-		key: "1mglay"
-	}],
-	["path", {
-		d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3",
-		key: "1u773s"
-	}],
-	["path", {
-		d: "M12 17h.01",
-		key: "p32p05"
-	}]
-]);
-/**
-* @license lucide-react v0.510.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Cylinder = createLucideIcon("cylinder", [["ellipse", {
-	cx: "12",
-	cy: "5",
-	rx: "9",
-	ry: "3",
-	key: "msslwz"
-}], ["path", {
-	d: "M3 5v14a9 3 0 0 0 18 0V5",
-	key: "aqi0yr"
 }]]);
 /**
 * @license lucide-react v0.510.0 - ISC
@@ -258,99 +184,22 @@ var FolderOpen = createLucideIcon("folder-open", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Image = createLucideIcon("image", [
-	["rect", {
-		width: "18",
-		height: "18",
-		x: "3",
-		y: "3",
-		rx: "2",
-		ry: "2",
-		key: "1m3agn"
-	}],
-	["circle", {
-		cx: "9",
-		cy: "9",
-		r: "2",
-		key: "af1f0g"
+var RefreshCw = createLucideIcon("refresh-cw", [
+	["path", {
+		d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
+		key: "v9h5vc"
 	}],
 	["path", {
-		d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
-		key: "1xmnt7"
-	}]
-]);
-/**
-* @license lucide-react v0.510.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var LayoutGrid = createLucideIcon("layout-grid", [
-	["rect", {
-		width: "7",
-		height: "7",
-		x: "3",
-		y: "3",
-		rx: "1",
-		key: "1g98yp"
-	}],
-	["rect", {
-		width: "7",
-		height: "7",
-		x: "14",
-		y: "3",
-		rx: "1",
-		key: "6d4xhi"
-	}],
-	["rect", {
-		width: "7",
-		height: "7",
-		x: "14",
-		y: "14",
-		rx: "1",
-		key: "nxv5o0"
-	}],
-	["rect", {
-		width: "7",
-		height: "7",
-		x: "3",
-		y: "14",
-		rx: "1",
-		key: "1bb6yr"
-	}]
-]);
-/**
-* @license lucide-react v0.510.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Orbit = createLucideIcon("orbit", [
-	["path", {
-		d: "M20.341 6.484A10 10 0 0 1 10.266 21.85",
-		key: "1enhxb"
+		d: "M21 3v5h-5",
+		key: "1q7to0"
 	}],
 	["path", {
-		d: "M3.659 17.516A10 10 0 0 1 13.74 2.152",
-		key: "1crzgf"
+		d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
+		key: "3uifl3"
 	}],
-	["circle", {
-		cx: "12",
-		cy: "12",
-		r: "3",
-		key: "1v7zrd"
-	}],
-	["circle", {
-		cx: "19",
-		cy: "5",
-		r: "2",
-		key: "mhkx31"
-	}],
-	["circle", {
-		cx: "5",
-		cy: "19",
-		r: "2",
-		key: "v8kfzx"
+	["path", {
+		d: "M8 16H3v5",
+		key: "1cv678"
 	}]
 ]);
 /**
@@ -374,71 +223,15 @@ var Search = createLucideIcon("search", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var SlidersHorizontal = createLucideIcon("sliders-horizontal", [
-	["line", {
-		x1: "21",
-		x2: "14",
-		y1: "4",
-		y2: "4",
-		key: "obuewd"
-	}],
-	["line", {
-		x1: "10",
-		x2: "3",
-		y1: "4",
-		y2: "4",
-		key: "1q6298"
-	}],
-	["line", {
-		x1: "21",
-		x2: "12",
-		y1: "12",
-		y2: "12",
-		key: "1iu8h1"
-	}],
-	["line", {
-		x1: "8",
-		x2: "3",
-		y1: "12",
-		y2: "12",
-		key: "ntss68"
-	}],
-	["line", {
-		x1: "21",
-		x2: "16",
-		y1: "20",
-		y2: "20",
-		key: "14d8ph"
-	}],
-	["line", {
-		x1: "12",
-		x2: "3",
-		y1: "20",
-		y2: "20",
-		key: "m0wm8r"
-	}],
-	["line", {
-		x1: "14",
-		x2: "14",
-		y1: "2",
-		y2: "6",
-		key: "14e1ph"
-	}],
-	["line", {
-		x1: "8",
-		x2: "8",
-		y1: "10",
-		y2: "14",
-		key: "1i6ji0"
-	}],
-	["line", {
-		x1: "16",
-		x2: "16",
-		y1: "18",
-		y2: "22",
-		key: "1lctlv"
-	}]
-]);
+var Settings = createLucideIcon("settings", [["path", {
+	d: "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+	key: "1qme2f"
+}], ["circle", {
+	cx: "12",
+	cy: "12",
+	r: "3",
+	key: "1v7zrd"
+}]]);
 /**
 * @license lucide-react v0.510.0 - ISC
 *
@@ -498,70 +291,6 @@ var Upload = createLucideIcon("upload", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Waypoints = createLucideIcon("waypoints", [
-	["circle", {
-		cx: "12",
-		cy: "4.5",
-		r: "2.5",
-		key: "r5ysbb"
-	}],
-	["path", {
-		d: "m10.2 6.3-3.9 3.9",
-		key: "1nzqf6"
-	}],
-	["circle", {
-		cx: "4.5",
-		cy: "12",
-		r: "2.5",
-		key: "jydg6v"
-	}],
-	["path", {
-		d: "M7 12h10",
-		key: "b7w52i"
-	}],
-	["circle", {
-		cx: "19.5",
-		cy: "12",
-		r: "2.5",
-		key: "1piiel"
-	}],
-	["path", {
-		d: "m13.8 17.7 3.9-3.9",
-		key: "1wyg1y"
-	}],
-	["circle", {
-		cx: "12",
-		cy: "19.5",
-		r: "2.5",
-		key: "13o1pw"
-	}]
-]);
-/**
-* @license lucide-react v0.510.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Wind = createLucideIcon("wind", [
-	["path", {
-		d: "M12.8 19.6A2 2 0 1 0 14 16H2",
-		key: "148xed"
-	}],
-	["path", {
-		d: "M17.5 8a2.5 2.5 0 1 1 2 4H2",
-		key: "1u4tom"
-	}],
-	["path", {
-		d: "M9.8 4.4A2 2 0 1 1 11 8H2",
-		key: "75valh"
-	}]
-]);
-/**
-* @license lucide-react v0.510.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
 var X = createLucideIcon("x", [["path", {
 	d: "M18 6 6 18",
 	key: "1bl5f8"
@@ -570,4 +299,4 @@ var X = createLucideIcon("x", [["path", {
 	key: "d8bk6v"
 }]]);
 //#endregion
-export { CircleHelp as _, TriangleAlert as a, Building2 as b, Search as c, Image as d, FolderOpen as f, Cylinder as g, Download as h, Upload as i, Orbit as l, EyeOff as m, Wind as n, Star as o, Eye as p, Waypoints as r, SlidersHorizontal as s, X as t, LayoutGrid as u, ChevronRight as v, Bookmark as x, ChevronLeft as y };
+export { Settings as a, FolderOpen as c, Download as d, ChevronRight as f, Star as i, Eye as l, Bookmark as m, Upload as n, Search as o, ChevronLeft as p, TriangleAlert as r, RefreshCw as s, X as t, EyeOff as u };

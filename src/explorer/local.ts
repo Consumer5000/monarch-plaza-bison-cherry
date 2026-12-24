@@ -115,3 +115,68 @@ export async function saveLocalMarks(payload: Saved): Promise<void> {
     throw new Error(body?.error || "Could not write marks.");
   }
 }
+
+export type LocalUpdateCommit = {
+  sha: string;
+  message: string;
+  date: string;
+};
+
+export type LocalUpdateStatus = {
+  installMode: "git" | "zip";
+  branch: string;
+  currentSha: string;
+  latestSha: string;
+  behindCount: number;
+  updateAvailable: boolean;
+  dirty: boolean;
+  commits: LocalUpdateCommit[];
+  repoUrl: string;
+  checkedAt: string;
+  error: string | null;
+};
+
+export type LocalUpdateApplyResult = {
+  ok: boolean;
+  updatedToSha: string;
+  message: string;
+  needsRestart: boolean;
+  depsChanged?: boolean;
+};
+
+export async function checkLocalUpdates(): Promise<LocalUpdateStatus> {
+  const response = await fetch("/api/local/update/check", { cache: "no-store" });
+  const body = await readJson<LocalUpdateStatus>(response);
+  if (!response.ok || !body) throw new Error("Could not check GitHub for updates.");
+  return body;
+}
+
+export async function applyLocalUpdate(): Promise<LocalUpdateApplyResult> {
+  const response = await fetch("/api/local/update/apply", { method: "POST" });
+  const body = await readJson<LocalUpdateApplyResult>(response);
+  if (!body) throw new Error("Update request failed.");
+  return body;
+}
+
+export async function installLocalShortcut(): Promise<{ ok: boolean; path: string }> {
+  const response = await fetch("/api/local/shortcut", { method: "POST" });
+  const body = await readJson<{ ok: boolean; path: string; error?: string }>(response);
+  if (!response.ok || !body?.ok) throw new Error(body?.error || "Could not create desktop shortcut.");
+  return body;
+}
+
+export async function shutdownLocalServer(): Promise<void> {
+  await fetch("/api/local/shutdown", { method: "POST" });
+}
+
+export async function waitForLocalRestart(maxWaitMs = 45_000): Promise<boolean> {
+  const start = Date.now();
+  await new Promise((r) => setTimeout(r, 1200));
+  while (Date.now() - start < maxWaitMs) {
+    const status = await probeLocal();
+    if (status?.local) return true;
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return false;
+}
+

@@ -1,6 +1,6 @@
-import { a as isTyping, i as held, n as useExplorer, o as replaceHeld, r as visiblePhotos, s as setHeld } from "./routes-DDioHFra.mjs";
-import { A as SRGBColorSpace, C as MeshPhongMaterial, D as Points, E as PlaneGeometry, F as Timer, I as TorusGeometry, L as Vector2, M as SpotLight, N as Sprite, O as PointsMaterial, P as SpriteMaterial, R as Vector3, S as MeshLambertMaterial, T as PerspectiveCamera, _ as HemisphereLight, a as ShaderPass, b as Mesh, c as BufferGeometry, d as Color, f as CylinderGeometry, g as Group, h as FogExp2, i as EffectComposer, j as Scene, k as Raycaster, l as CanvasTexture, m as Float32BufferAttribute, n as RenderPass, o as WebGLRenderer, p as DirectionalLight, r as OutputPass, s as BoxGeometry, t as UnrealBloomPass, u as CircleGeometry, v as InstancedMesh, w as Object3D, x as MeshBasicMaterial, y as Matrix4 } from "../_libs/three.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/world-B6e3Qryo.js
+import { a as isTyping, i as held, n as useExplorer, o as replaceHeld, r as visiblePhotos, s as setHeld } from "./routes-CqHTv78c.mjs";
+import { A as SRGBColorSpace, C as MeshPhongMaterial, D as Points, E as PlaneGeometry, F as Texture, I as Timer, L as TorusGeometry, M as SpotLight, N as Sprite, O as PointsMaterial, P as SpriteMaterial, R as Vector2, S as MeshLambertMaterial, T as PerspectiveCamera, _ as HemisphereLight, a as ShaderPass, b as Mesh, c as BufferGeometry, d as Color, f as CylinderGeometry, g as Group, h as FogExp2, i as EffectComposer, j as Scene, k as Raycaster, l as CanvasTexture, m as Float32BufferAttribute, n as RenderPass, o as WebGLRenderer, p as DirectionalLight, r as OutputPass, s as BoxGeometry, t as UnrealBloomPass, u as CircleGeometry, v as InstancedMesh, w as Object3D, x as MeshBasicMaterial, y as Matrix4, z as Vector3 } from "../_libs/three.mjs";
+//#region node_modules/.nitro/vite/services/ssr/assets/world-KGub4ePu.js
 function mulberry32(seed) {
 	let a = seed >>> 0;
 	return () => {
@@ -278,15 +278,12 @@ function roomSlots(centerZ, withSouth) {
 			-1
 		]
 	}] : [];
-	const order = [];
-	const n = Math.max(left.length, right.length, north.length, south.length);
-	for (let i = 0; i < n; i++) {
-		if (left[i]) order.push(left[i]);
-		if (right[i]) order.push(right[i]);
-		if (north[i]) order.push(north[i]);
-		if (south[i]) order.push(south[i]);
-	}
-	return order;
+	return [
+		...left,
+		...right,
+		...north,
+		...south
+	];
 }
 function addRoomShell(blocks, centerZ, withSouth) {
 	blocks.push({
@@ -876,12 +873,20 @@ function buildLayout(photos, mode, cols, size, groupBy) {
 	]);
 	return layoutGrid(photos, columns, photoSize);
 }
-var BLOCK_COLOR = {
-	wall: 2897214,
-	floor: 1448737,
-	ceiling: 2370612,
-	path: 9070656
+var BLOCK_NATURAL = {
+	wall: 3946548,
+	floor: 2893860,
+	ceiling: 4538427,
+	path: 12036758
 };
+var BLOCK_DREAM = {
+	wall: 2761028,
+	floor: 1314338,
+	ceiling: 2234424,
+	path: 6217936
+};
+var BG_NATURAL = new Color(1446928);
+var BG_DREAM = new Color(1181724);
 var RADIUS = .32;
 var MOVE = /* @__PURE__ */ new Set([
 	"KeyW",
@@ -926,6 +931,16 @@ function hdr(mat, r, g, b) {
 	mat.color.g = g;
 	mat.color.b = b;
 }
+function textureSource(photo, quality) {
+	if (!photo.localRef) return photo.url;
+	const width = quality === "sharp" ? 1280 : 640;
+	return `/api/local/thumb?p=${encodeURIComponent(photo.localRef)}&w=${width}&v=${Math.round(photo.mtime)}`;
+}
+function libraryKey(photos, quality) {
+	let key = quality;
+	for (const photo of photos) key += `\n${photo.id}\0${photo.localRef ?? photo.url}`;
+	return key;
+}
 function mountWorld(canvas) {
 	let renderer;
 	try {
@@ -939,16 +954,16 @@ function mountWorld(canvas) {
 		useExplorer.getState().toastMessage("WebGL isn’t available in this browser.");
 		return { dispose() {} };
 	}
-	const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+	const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
 	renderer.setPixelRatio(pixelRatio);
 	renderer.outputColorSpace = SRGBColorSpace;
 	renderer.toneMapping = 0;
-	renderer.setClearColor(921876, 1);
+	renderer.setClearColor(BG_NATURAL, 1);
 	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = 2;
+	renderer.shadowMap.type = 1;
 	const scene = new Scene();
-	scene.background = new Color(921876);
-	const fog = new FogExp2(921876, useExplorer.getState().fog);
+	scene.background = BG_NATURAL;
+	const fog = new FogExp2(BG_NATURAL, useExplorer.getState().fog);
 	scene.fog = fog;
 	const camera = new PerspectiveCamera(68, 1, .08, 2500);
 	scene.add(camera);
@@ -956,9 +971,9 @@ function mountWorld(canvas) {
 	scene.add(content);
 	const timer = new Timer();
 	timer.connect(document);
-	const hemi = new HemisphereLight(13227750, 4008984, 1.7);
+	const hemi = new HemisphereLight(16774890, 4866102, .95);
 	scene.add(hemi);
-	const keyLight = new DirectionalLight(16774370, 3.4);
+	const keyLight = new DirectionalLight(16775408, 1.25);
 	keyLight.position.set(7, 14, 5);
 	keyLight.castShadow = true;
 	keyLight.shadow.mapSize.set(1024, 1024);
@@ -972,7 +987,7 @@ function mountWorld(canvas) {
 	keyLight.shadow.normalBias = .045;
 	scene.add(keyLight);
 	scene.add(keyLight.target);
-	const flash = new SpotLight(16770236, 0, 26, .5, .58, 1);
+	const flash = new SpotLight(16774373, 0, 26, .5, .58, 1);
 	flash.position.set(0, -.05, .15);
 	flash.target.position.set(0, -.15, -1);
 	camera.add(flash);
@@ -986,7 +1001,7 @@ function mountWorld(canvas) {
 		toneMapped: false,
 		fog: false
 	});
-	hdr(beamMat, 1.4, 1.05, .7);
+	hdr(beamMat, .55, 1.35, 1.45);
 	const beam = new Mesh(new CylinderGeometry(.07, 1.45, 8.5, 18, 1, true), beamMat);
 	beam.rotation.x = Math.PI / 2;
 	beam.position.z = -4.2;
@@ -999,16 +1014,25 @@ function mountWorld(canvas) {
 		dustOrigin[i * 3 + 1] = (Math.random() - .2) * 6.5;
 		dustOrigin[i * 3 + 2] = (Math.random() - .5) * 24;
 	}
+	const dustColors = new Float32Array(dustCount * 3);
+	for (let i = 0; i < dustCount; i++) {
+		const tide = i % 2 === 0;
+		dustColors[i * 3] = tide ? .45 : .9;
+		dustColors[i * 3 + 1] = tide ? .95 : .45;
+		dustColors[i * 3 + 2] = tide ? .9 : 1;
+	}
 	const dustGeo = new BufferGeometry();
 	dustGeo.setAttribute("position", new Float32BufferAttribute(dustCount * 3, 3));
+	dustGeo.setAttribute("color", new Float32BufferAttribute(dustColors, 3));
 	const dustMat = new PointsMaterial({
-		color: 15390906,
+		color: 16777215,
 		size: .05,
 		transparent: true,
 		opacity: .5,
 		depthWrite: false,
 		blending: 2,
-		sizeAttenuation: true
+		sizeAttenuation: true,
+		vertexColors: true
 	});
 	const dust = new Points(dustGeo, dustMat);
 	dust.frustumCulled = false;
@@ -1026,7 +1050,7 @@ function mountWorld(canvas) {
 	const starFieldGeo = new BufferGeometry();
 	starFieldGeo.setAttribute("position", new Float32BufferAttribute(starPositions, 3));
 	const starFieldMat = new PointsMaterial({
-		color: 16249576,
+		color: 14272767,
 		size: .62,
 		transparent: true,
 		opacity: .9,
@@ -1037,9 +1061,99 @@ function mountWorld(canvas) {
 	const starField = new Points(starFieldGeo, starFieldMat);
 	starField.frustumCulled = false;
 	scene.add(starField);
+	const dreamAnchor = new Group();
+	scene.add(dreamAnchor);
+	const dreamPieces = [];
+	const dreamSpecs = [
+		{
+			radius: 11,
+			tube: .03,
+			tilt: [
+				.9,
+				.25,
+				.4
+			],
+			spin: .16,
+			color: [
+				.45,
+				1.35,
+				1.25
+			]
+		},
+		{
+			radius: 7.2,
+			tube: .018,
+			tilt: [
+				.25,
+				1.15,
+				.55
+			],
+			spin: -.24,
+			color: [
+				1.35,
+				.55,
+				1.55
+			]
+		},
+		{
+			radius: 15.5,
+			tube: .045,
+			tilt: [
+				1.35,
+				.15,
+				.7
+			],
+			spin: .07,
+			color: [
+				.7,
+				.85,
+				1.7
+			]
+		},
+		{
+			radius: 4.8,
+			tube: .016,
+			tilt: [
+				.55,
+				.7,
+				1.25
+			],
+			spin: .32,
+			color: [
+				1.15,
+				1.05,
+				1.75
+			]
+		}
+	];
+	const dreamTrash = [];
+	for (const spec of dreamSpecs) {
+		const geo = new TorusGeometry(spec.radius, spec.tube, 10, 72);
+		const mat = new MeshBasicMaterial({
+			transparent: true,
+			opacity: .26,
+			depthWrite: false,
+			side: 2,
+			blending: 2,
+			toneMapped: false
+		});
+		hdr(mat, spec.color[0], spec.color[1], spec.color[2]);
+		const mesh = new Mesh(geo, mat);
+		mesh.rotation.set(spec.tilt[0], spec.tilt[1], spec.tilt[2]);
+		mesh.raycast = () => void 0;
+		dreamAnchor.add(mesh);
+		dreamPieces.push({
+			mesh,
+			spin: spec.spin
+		});
+		dreamTrash.push(() => {
+			geo.dispose();
+			mat.dispose();
+		});
+	}
 	const composer = new EffectComposer(renderer);
 	composer.setPixelRatio(pixelRatio);
-	const bloomPass = new UnrealBloomPass(new Vector2(512, 512), .48, .66, 1.01);
+	const bloomPass = new UnrealBloomPass(new Vector2(384, 384), .18, .6, .92);
 	const gradePass = new ShaderPass({
 		uniforms: {
 			tDiffuse: { value: null },
@@ -1057,12 +1171,19 @@ function mountWorld(canvas) {
       uniform float time;
       varying vec2 vUv;
       void main() {
-        vec4 color = texture2D(tDiffuse, vUv);
         vec2 p = vUv - 0.5;
-        float vignette = smoothstep(0.95, 0.22, length(p));
-        color.rgb *= mix(0.62, 1.0, vignette);
+        float edge = smoothstep(0.2, 0.9, length(p));
+        float fringe = 0.0003 * edge;
+        vec4 color;
+        color.r = texture2D(tDiffuse, vUv + vec2(fringe, 0.0)).r;
+        color.g = texture2D(tDiffuse, vUv).g;
+        color.b = texture2D(tDiffuse, vUv - vec2(fringe, fringe * 0.4)).b;
+        color.a = 1.0;
+        float vignette = smoothstep(1.05, 0.45, length(p));
+        color.rgb *= mix(0.86, 1.0, vignette);
+        color.rgb = mix(color.rgb, color.rgb * vec3(0.92, 0.96, 1.06) + vec3(0.02, 0.0, 0.03), 0.05);
         float grain = fract(sin(dot(vUv + fract(time * 0.013), vec2(12.9898, 78.233))) * 43758.5453);
-        color.rgb += (grain - 0.5) * 0.03;
+        color.rgb += (grain - 0.5) * 0.008;
         gl_FragColor = color;
       }
     `
@@ -1076,13 +1197,13 @@ function mountWorld(canvas) {
 		side: 2,
 		toneMapped: false
 	});
-	hdr(frameMat, 1.7, 1.05, .58);
+	hdr(frameMat, .72, .64, .82);
 	const starGeo = new CircleGeometry(.08, 16);
 	const starMat = new MeshBasicMaterial({
 		side: 2,
 		toneMapped: false
 	});
-	hdr(starMat, 2.8, 1.85, .8);
+	hdr(starMat, 1.55, 1.15, 2.3);
 	const raycaster = new Raycaster();
 	const pointer = new Vector2(0, 0);
 	const look = new Vector3();
@@ -1101,7 +1222,8 @@ function mountWorld(canvas) {
 	let token = 0;
 	let inflight = 0;
 	let texQuality = useExplorer.getState().quality;
-	let photoRef = useExplorer.getState().photos;
+	let sourceKey = "";
+	let fogBase = useExplorer.getState().fog;
 	let layoutKey = "";
 	let builtMode = null;
 	let didBuild = false;
@@ -1115,6 +1237,7 @@ function mountWorld(canvas) {
 	let bobAmp = 0;
 	let shadowsOn = false;
 	const pos = new Vector3(0, 1.62, 5);
+	const vel = new Vector3();
 	let tween = null;
 	function orient(obj, normal) {
 		basisZ.copy(normal).normalize();
@@ -1162,7 +1285,7 @@ function mountWorld(canvas) {
 		const ctx = board.getContext("2d");
 		if (!ctx) return;
 		ctx.font = "600 78px Fraunces, Georgia, serif";
-		ctx.fillStyle = "#f0d7b4";
+		ctx.fillStyle = useExplorer.getState().stylized ? "#e7d4ff" : "#f4efe6";
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
 		ctx.fillText(text, 384, 80);
@@ -1240,22 +1363,25 @@ function mountWorld(canvas) {
 		if (cached) applyCached(rec, cached);
 	}
 	function blockMaterial(color) {
+		const stylized = useExplorer.getState().stylized;
+		const palette = stylized ? BLOCK_DREAM : BLOCK_NATURAL;
 		if (color === "path") {
 			const mat = new MeshBasicMaterial({ toneMapped: false });
-			hdr(mat, 1.75, 1.02, .46);
+			if (stylized) hdr(mat, .18, .62, .55);
+			else mat.color.setHex(palette.path);
 			return mat;
 		}
 		if (color === "floor") return new MeshPhongMaterial({
-			color: BLOCK_COLOR.floor,
-			emissive: 1185565,
-			emissiveIntensity: .55,
-			shininess: 48,
-			specular: 11703928
+			color: palette.floor,
+			emissive: stylized ? 1185565 : 1841430,
+			emissiveIntensity: stylized ? .55 : .18,
+			shininess: 28,
+			specular: stylized ? 11703928 : 7234908
 		});
 		return new MeshLambertMaterial({
-			color: BLOCK_COLOR[color],
-			emissive: BLOCK_COLOR[color],
-			emissiveIntensity: color === "ceiling" ? .42 : .24
+			color: palette[color],
+			emissive: palette[color],
+			emissiveIntensity: stylized ? color === "ceiling" ? .42 : .24 : .08
 		});
 	}
 	function addBlocks(blocks) {
@@ -1296,7 +1422,8 @@ function mountWorld(canvas) {
 		if (mode === "tunnel") {
 			const geo = new TorusGeometry(5.15, .035, 10, 64);
 			const mat = new MeshBasicMaterial({ toneMapped: false });
-			hdr(mat, 2.4, 1.35, .62);
+			if (useExplorer.getState().stylized) hdr(mat, .7, 1.45, 1.7);
+			else mat.color.setHex(13155240);
 			const zs = /* @__PURE__ */ new Set();
 			for (const node of layout.nodes) if (node.kind === "photo") zs.add(Math.round(node.position[2] * 10) / 10);
 			const span = layout.loop?.span ?? 0;
@@ -1310,46 +1437,14 @@ function mountWorld(canvas) {
 				mat.dispose();
 			});
 		}
-		if (mode === "gallery") {
-			const panelGeo = new PlaneGeometry(2.6, 1.15);
-			const panelMat = new MeshBasicMaterial({ toneMapped: false });
-			hdr(panelMat, 3.4, 2.35, 1.45);
-			const shaftGeo = new CylinderGeometry(.28, 1.05, 3.15, 14, 1, true);
-			const shaftMat = new MeshBasicMaterial({
-				color: 16770752,
-				transparent: true,
-				opacity: .09,
-				depthWrite: false,
-				side: 2,
-				blending: 2,
-				toneMapped: false
-			});
-			for (const block of layout.blocks) {
-				if (block.color !== "floor") continue;
-				const panel = new Mesh(panelGeo, panelMat);
-				panel.position.set(block.position[0], 3.92, block.position[2]);
-				panel.rotation.x = -Math.PI / 2;
-				content.add(panel);
-				pulses.push(panel);
-				const shaft = new Mesh(shaftGeo, shaftMat);
-				shaft.position.set(block.position[0], 2.25, block.position[2]);
-				shaft.raycast = () => void 0;
-				content.add(shaft);
-			}
-			trash.push(() => {
-				panelGeo.dispose();
-				panelMat.dispose();
-				shaftGeo.dispose();
-				shaftMat.dispose();
-			});
-		}
 		if (mode === "spiral") {
 			let minZ = 0;
 			for (const node of layout.nodes) if (node.kind === "photo") minZ = Math.min(minZ, node.position[2]);
 			const height = Math.max(4, Math.abs(minZ) + 2);
 			const geo = new CylinderGeometry(.035, .035, height, 8);
 			const mat = new MeshBasicMaterial({ toneMapped: false });
-			hdr(mat, 2.2, 1.25, .55);
+			if (useExplorer.getState().stylized) hdr(mat, 1.2, .7, 1.8);
+			else mat.color.setHex(13155240);
 			const spine = new Mesh(geo, mat);
 			spine.rotation.x = Math.PI / 2;
 			spine.position.set(0, 1.62, minZ / 2);
@@ -1367,7 +1462,7 @@ function mountWorld(canvas) {
 		keyLight.castShadow = shadowsOn;
 		clearContent();
 		loop = layout.loop;
-		const urls = new Map(photos.map((photo) => [photo.id, photo.url]));
+		const urls = new Map(photos.map((photo) => [photo.id, textureSource(photo, texQuality)]));
 		for (const node of layout.nodes) if (node.kind === "label") addLabel(node.text, node.position);
 		else addPhoto(node, urls.get(node.id) ?? "", layout.loop?.span ?? null);
 		addBlocks(layout.blocks);
@@ -1408,15 +1503,14 @@ function mountWorld(canvas) {
 	function syncScene() {
 		const state = useExplorer.getState();
 		const vis = visiblePhotos(state);
-		if (state.photos !== photoRef) {
-			photoRef = state.photos;
-			clearCache();
-		}
-		if (texQuality !== state.quality) {
+		const nextKey = libraryKey(state.photos, state.quality);
+		if (nextKey !== sourceKey) {
+			sourceKey = nextKey;
 			texQuality = state.quality;
 			clearCache();
 		}
-		fog.density = state.fog * (state.mode === "maze" ? 1.35 : state.mode === "float" ? .72 : 1);
+		fogBase = state.fog * (state.mode === "maze" ? 1.4 : state.mode === "float" ? .62 : 1);
+		fog.density = fogBase;
 		const sig = [
 			state.mode,
 			state.cols,
@@ -1430,6 +1524,7 @@ function mountWorld(canvas) {
 			state.album ?? "",
 			state.from,
 			state.to,
+			state.stylized ? 1 : 0,
 			vis.map((photo) => photo.id).join("\n")
 		].join("|");
 		if (sig !== layoutKey) {
@@ -1445,6 +1540,10 @@ function mountWorld(canvas) {
 			rec.mat.map = null;
 			rec.mat.color.setHex(3814444);
 			rec.mat.needsUpdate = true;
+		}
+		for (const photo of vis) {
+			const rec = records.get(photo.id);
+			if (rec) rec.url = textureSource(photo, texQuality);
 		}
 		pump();
 	}
@@ -1475,27 +1574,29 @@ function mountWorld(canvas) {
 			if (!response.ok) throw new Error("image");
 			const blob = await response.blob();
 			if (generation !== token || dead) return;
-			const maxW = texQuality === "sharp" ? 1400 : 720;
+			const maxW = texQuality === "sharp" ? 1280 : 640;
 			let bitmap;
 			try {
 				bitmap = await createImageBitmap(blob, {
 					resizeWidth: maxW,
-					resizeQuality: "medium"
+					resizeQuality: "low",
+					imageOrientation: "flipY"
 				});
 			} catch {
-				bitmap = await createImageBitmap(blob);
+				try {
+					bitmap = await createImageBitmap(blob, { imageOrientation: "flipY" });
+				} catch {
+					bitmap = await createImageBitmap(blob);
+				}
 			}
 			if (generation !== token || dead) {
 				bitmap.close();
 				return;
 			}
-			const board = document.createElement("canvas");
-			board.width = bitmap.width;
-			board.height = bitmap.height;
-			board.getContext("2d")?.drawImage(bitmap, 0, 0);
 			const aspect = bitmap.width / Math.max(1, bitmap.height);
-			bitmap.close();
-			const tex = new CanvasTexture(board);
+			const tex = new Texture(bitmap);
+			tex.flipY = false;
+			tex.needsUpdate = true;
 			tex.colorSpace = SRGBColorSpace;
 			tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 			cache.set(id, {
@@ -1532,11 +1633,11 @@ function mountWorld(canvas) {
 		}
 	}
 	function pump() {
-		if (inflight >= 4) return;
+		if (inflight >= 6) return;
 		const ranked = [...records.values()].filter((rec) => rec.url && !cache.has(rec.id) && !pending.has(rec.id)).sort((a, b) => a.base.distanceToSquared(pos) - b.base.distanceToSquared(pos));
 		const generation = token;
 		for (const rec of ranked) {
-			if (inflight >= 4) break;
+			if (inflight >= 6) break;
 			loadOne(rec.id, rec.url, generation);
 		}
 	}
@@ -1560,11 +1661,13 @@ function mountWorld(canvas) {
 	}
 	function integrate(dt) {
 		const state = useExplorer.getState();
-		if (state.surface !== "space" || state.helpOpen || isTyping()) {
+		if (state.surface !== "space" || state.settingsOpen || isTyping()) {
 			speed = 0;
+			vel.set(0, 0, 0);
 			return;
 		}
 		if (tween) {
+			vel.set(0, 0, 0);
 			tween.t += dt;
 			const k = clamp(tween.t / .7, 0, 1);
 			const eased = k * k * (3 - 2 * k);
@@ -1577,12 +1680,12 @@ function mountWorld(canvas) {
 		}
 		const fly = !walkMode(state.mode);
 		const sprint = held.has("ShiftLeft") || held.has("ShiftRight") ? 1.85 : 1;
-		const mag = (fly ? 5.4 : 3.5) * state.speed * sprint;
+		const mag = (fly ? 3.4 : 2.15) * state.speed * sprint;
 		let forward = (held.has("KeyW") || held.has("ArrowUp") ? 1 : 0) - (held.has("KeyS") || held.has("ArrowDown") ? 1 : 0);
 		if (fly && state.autoGlide) forward += 1;
 		const strafe = (held.has("KeyD") || held.has("ArrowRight") ? 1 : 0) - (held.has("KeyA") || held.has("ArrowLeft") ? 1 : 0);
-		if (held.has("KeyQ")) yaw += 1.7 * dt;
-		if (held.has("KeyR")) yaw -= 1.7 * dt;
+		if (held.has("KeyQ")) yaw += 1.15 * dt;
+		if (held.has("KeyR")) yaw -= 1.15 * dt;
 		const cp = Math.cos(pitch);
 		const fx = -Math.sin(yaw);
 		const fz = -Math.cos(yaw);
@@ -1600,12 +1703,18 @@ function mountWorld(canvas) {
 			vx = (fx * forward + rx * strafe) * mag;
 			vz = (fz * forward + rz * strafe) * mag;
 		}
-		speed = Math.hypot(vx, vy, vz);
-		pos.x += vx * dt;
-		pos.y += vy * dt;
-		pos.z += vz * dt;
+		const blend = 1 - Math.exp(-dt * 7.5);
+		vel.x += (vx - vel.x) * blend;
+		vel.y += (vy - vel.y) * blend;
+		vel.z += (vz - vel.z) * blend;
+		speed = vel.length();
+		pos.x += vel.x * dt;
+		pos.y += vel.y * dt;
+		pos.z += vel.z * dt;
 		if (!fly) {
 			const next = resolve(pos.x, pos.z);
+			if (Math.abs(next.x - pos.x) > 1e-4) vel.x = 0;
+			if (Math.abs(next.z - pos.z) > 1e-4) vel.z = 0;
 			pos.x = next.x;
 			pos.z = next.z;
 			pos.y += (1.62 - pos.y) * Math.min(1, dt * 8);
@@ -1619,17 +1728,17 @@ function mountWorld(canvas) {
 		const sprinting = held.has("ShiftLeft") || held.has("ShiftRight");
 		const moving = speed > .45 && !tween;
 		const walking = walkMode(state.mode);
-		if (moving) bob += dt * (sprinting ? 13 : walking ? 9.4 : 2.2);
-		bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 6);
-		const vertical = Math.sin(bob) * (walking ? .048 : .03) * bobAmp;
-		const lateral = Math.cos(bob * .5) * (walking ? .03 : .012) * bobAmp;
+		if (moving) bob += dt * (sprinting ? 8 : walking ? 6.2 : 1.6);
+		bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 4);
+		const vertical = Math.sin(bob) * (walking ? .02 : .012) * bobAmp;
+		const lateral = Math.cos(bob * .5) * (walking ? .012 : .006) * bobAmp;
 		const rx = Math.cos(yaw);
 		const rz = -Math.sin(yaw);
 		camera.position.set(pos.x + rx * lateral, pos.y + vertical, pos.z + rz * lateral);
 		const cp = Math.cos(pitch);
 		look.set(camera.position.x - Math.sin(yaw) * cp, camera.position.y + Math.sin(pitch), camera.position.z - Math.cos(yaw) * cp);
 		camera.lookAt(look);
-		const targetFov = sprinting && speed > 1 && !tween ? 76 : 68;
+		const targetFov = sprinting && speed > 1 && !tween ? 72 : 68;
 		if (Math.abs(camera.fov - targetFov) > .04) {
 			camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4.5);
 			camera.updateProjectionMatrix();
@@ -1637,18 +1746,47 @@ function mountWorld(canvas) {
 		const mode = state.mode;
 		const maze = mode === "maze";
 		const gallery = mode === "gallery";
-		hemi.intensity = maze ? .22 : gallery ? .7 : 1.55;
-		keyLight.intensity = maze ? .35 : gallery ? 1.5 : 3.1;
-		flash.intensity = maze ? 42 + Math.sin(elapsed * 18) * 1.4 : gallery ? 10 : mode === "grid" ? 6 : 0;
+		const stylized = state.stylized;
+		hemi.intensity = maze ? .7 : .95;
+		keyLight.intensity = maze ? .55 : gallery ? 1.25 : 1.15;
+		flash.intensity = maze ? 7 : 0;
 		flash.angle = maze ? .46 : .72;
 		flash.distance = maze ? 18 : 30;
-		beam.visible = maze || gallery;
-		beamMat.opacity = maze ? .075 : .04;
-		starField.visible = mode === "float" || mode === "tunnel" || mode === "spiral";
+		beam.visible = maze && stylized;
+		beamMat.opacity = .03;
+		const dreamy = mode === "float" || mode === "tunnel" || mode === "spiral";
+		starField.visible = stylized && dreamy;
+		dreamAnchor.visible = stylized && dreamy;
+		dust.visible = stylized;
 		starField.position.copy(pos);
+		starField.rotation.y = elapsed * .015;
 		keyLight.position.set(pos.x + 6, pos.y + 12, pos.z + 5);
 		keyLight.target.position.set(pos.x, .2, pos.z - 2);
-		bloomPass.strength = maze ? .72 : mode === "tunnel" ? .85 : gallery ? .58 : mode === "float" ? .5 : .4;
+		applyLook(state.glow, stylized);
+	}
+	function applyLook(glow, stylized) {
+		const background = stylized ? BG_DREAM : BG_NATURAL;
+		scene.background = background;
+		fog.color.copy(background);
+		renderer.setClearColor(background, 1);
+		if (stylized) {
+			hemi.color.setHex(13350655);
+			hemi.groundColor.setHex(1195068);
+			keyLight.color.setHex(8319202);
+			flash.color.setHex(14141183);
+			hdr(frameMat, .72, .64, .82);
+			hdr(starMat, 1.2, .9, 1.6);
+		} else {
+			hemi.color.setHex(16774890);
+			hemi.groundColor.setHex(4866102);
+			keyLight.color.setHex(16775408);
+			flash.color.setHex(16774373);
+			frameMat.color.setHex(13616824);
+			starMat.color.setHex(13017434);
+		}
+		bloomPass.enabled = glow;
+		bloomPass.strength = glow ? stylized ? .32 : .14 : 0;
+		gradePass.enabled = stylized;
 	}
 	function updateDust(elapsed) {
 		const attr = dustGeo.getAttribute("position");
@@ -1657,9 +1795,9 @@ function mountWorld(canvas) {
 			const ox = dustOrigin[i * 3];
 			const oy = dustOrigin[i * 3 + 1];
 			const oz = dustOrigin[i * 3 + 2];
-			array[i * 3] = pos.x + ox + Math.sin(elapsed * .17 + i) * .35;
-			array[i * 3 + 1] = pos.y + oy + Math.sin(elapsed * .31 + ox) * .18;
-			array[i * 3 + 2] = pos.z + oz + Math.cos(elapsed * .13 + i) * .35;
+			array[i * 3] = pos.x + ox + Math.sin(elapsed * .08 + i) * .12;
+			array[i * 3 + 1] = pos.y + oy + Math.sin(elapsed * .12 + ox) * .06;
+			array[i * 3 + 2] = pos.z + oz + Math.cos(elapsed * .07 + i) * .12;
 		}
 		attr.needsUpdate = true;
 	}
@@ -1668,14 +1806,16 @@ function mountWorld(canvas) {
 			if (!rec.face) continue;
 			rec.mesh.quaternion.copy(camera.quaternion);
 			rec.mesh.position.copy(rec.base);
-			rec.mesh.position.y += Math.sin(elapsed * .9 + rec.phase) * .12;
+			rec.mesh.position.y += Math.sin(elapsed * .35 + rec.phase) * .03;
 		}
-		const glow = .82 + Math.sin(elapsed * 1.6) * .18;
+		if (!useExplorer.getState().stylized) return;
+		const glow = .94 + Math.sin(elapsed * .4) * .04;
+		const tide = .5 + Math.sin(elapsed * .22) * .12;
 		for (const mesh of pulses) {
 			const mat = mesh.material;
-			mat.color.r = 3.2 * glow;
-			mat.color.g = 2.15 * glow;
-			mat.color.b = 1.25 * glow;
+			mat.color.r = (.55 + .9 * (1 - tide)) * glow;
+			mat.color.g = (.85 + .7 * tide) * glow;
+			mat.color.b = (1.15 + .9 * tide) * glow;
 		}
 	}
 	function resize() {
@@ -1688,6 +1828,21 @@ function mountWorld(canvas) {
 		composer.setSize(width, height);
 	}
 	function onKeyDown(event) {
+		if (event.code === "Escape" && !event.repeat) {
+			if (document.pointerLockElement) {
+				document.exitPointerLock();
+				return;
+			}
+			const state = useExplorer.getState();
+			if (state.settingsOpen) state.patch({ settingsOpen: false });
+			else if (state.selectedId) state.patch({ selectedId: null });
+			else if (state.drawerOpen) state.patch({ drawerOpen: false });
+			else state.patch({
+				settingsOpen: true,
+				hintOpen: false
+			});
+			return;
+		}
 		if (isTyping()) return;
 		if (MOVE.has(event.code)) {
 			event.preventDefault();
@@ -1703,7 +1858,7 @@ function mountWorld(canvas) {
 		else if (event.code === "Digit4") state.setMode("tunnel");
 		else if (event.code === "Digit5") state.setMode("spiral");
 		else if (event.code === "Digit6") state.setMode("maze");
-		else if (event.code === "KeyH") state.patch({ helpOpen: !state.helpOpen });
+		else if (event.code === "KeyH") state.patch({ hintOpen: !state.hintOpen });
 		else if (event.code === "KeyI") state.setSurface(state.surface === "index" ? "space" : "index");
 		else if (event.code === "KeyE") {
 			const id = state.aimId ?? state.selectedId;
@@ -1719,12 +1874,6 @@ function mountWorld(canvas) {
 			if (index < 0) index = 0;
 			else index = (index + (event.code === "BracketRight" ? 1 : -1) + vis.length) % vis.length;
 			state.requestFocus(vis[index].id);
-		} else if (event.code === "Escape") {
-			if (document.pointerLockElement) document.exitPointerLock();
-			if (state.helpOpen) state.patch({ helpOpen: false });
-			else if (state.drawerOpen) state.patch({ drawerOpen: false });
-			else if (state.selectedId) state.patch({ selectedId: null });
-			else if (state.surface === "index") state.setSurface("space");
 		}
 	}
 	function onKeyUp(event) {
@@ -1745,11 +1894,17 @@ function mountWorld(canvas) {
 		pitch = clamp(pitch - event.movementY * .005, -1.15, 1.15);
 		tween = null;
 	}
-	function onPointerUp() {
+	function onPointerUp(event) {
 		if (!dragging) return;
 		dragging = false;
 		if (moved < 6) {
+			const rect = canvas.getBoundingClientRect();
+			const savedX = pointer.x;
+			const savedY = pointer.y;
+			pointer.x = (event.clientX - rect.left) / rect.width * 2 - 1;
+			pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 			const id = hitId();
+			pointer.set(savedX, savedY);
 			useExplorer.getState().patch({
 				aimId: id,
 				selectedId: id
@@ -1784,7 +1939,7 @@ function mountWorld(canvas) {
 	const unsub = useExplorer.subscribe((state, prev) => {
 		if (state.focusNonce !== prev.focusNonce && state.focusId) beginFocus(state.focusId);
 		if (state.marks !== prev.marks) for (const rec of records.values()) rec.star.visible = Boolean(state.marks[rec.id]?.starred);
-		if (state.photos !== prev.photos || state.mode !== prev.mode || state.cols !== prev.cols || state.size !== prev.size || state.groupBy !== prev.groupBy || state.sort !== prev.sort || state.query !== prev.query || state.starredOnly !== prev.starredOnly || state.showHidden !== prev.showHidden || state.tag !== prev.tag || state.album !== prev.album || state.from !== prev.from || state.to !== prev.to || state.quality !== prev.quality || state.fog !== prev.fog) syncScene();
+		if (state.photos !== prev.photos || state.mode !== prev.mode || state.cols !== prev.cols || state.size !== prev.size || state.groupBy !== prev.groupBy || state.sort !== prev.sort || state.query !== prev.query || state.starredOnly !== prev.starredOnly || state.showHidden !== prev.showHidden || state.tag !== prev.tag || state.album !== prev.album || state.from !== prev.from || state.to !== prev.to || state.quality !== prev.quality || state.fog !== prev.fog || state.stylized !== prev.stylized) syncScene();
 	});
 	const probe = {
 		getYaw: () => yaw,
@@ -1813,7 +1968,17 @@ function mountWorld(canvas) {
 		applyCamera(dt, elapsed);
 		billboard(elapsed);
 		updateDust(elapsed);
+		fog.density = fogBase;
+		const follow = Math.min(1, dt * .2);
+		dreamAnchor.position.x += (pos.x - dreamAnchor.position.x) * follow;
+		dreamAnchor.position.z += (pos.z - dreamAnchor.position.z) * follow;
+		dreamAnchor.position.y = 1.4 + Math.sin(elapsed * .12) * .06;
+		for (const piece of dreamPieces) {
+			piece.mesh.rotation.y += dt * piece.spin * .28;
+			piece.mesh.rotation.x += dt * piece.spin * .08;
+		}
 		gradePass.uniforms.time.value = elapsed;
+		const lookState = useExplorer.getState();
 		const heading = headingOf(yaw);
 		if (heading !== useExplorer.getState().heading) useExplorer.getState().patch({ heading });
 		aimWait += dt;
@@ -1823,11 +1988,12 @@ function mountWorld(canvas) {
 			if (id !== useExplorer.getState().aimId) useExplorer.getState().patch({ aimId: id });
 		}
 		pumpWait += dt;
-		if (pumpWait > .35) {
+		if (pumpWait > .12) {
 			pumpWait = 0;
 			pump();
 		}
-		composer.render();
+		if (lookState.glow || lookState.stylized) composer.render();
+		else renderer.render(scene, camera);
 	});
 	return { dispose() {
 		dead = true;
@@ -1855,6 +2021,7 @@ function mountWorld(canvas) {
 		dustMat.dispose();
 		starFieldGeo.dispose();
 		starFieldMat.dispose();
+		for (const disposeDream of dreamTrash) disposeDream();
 		beam.geometry.dispose();
 		beamMat.dispose();
 		composer.dispose();
