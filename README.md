@@ -10,11 +10,12 @@ A walkable hall of your own photos. The pictures stay on your computer.
 2. Install Node.js once, if you do not already have it.
    - Open [https://nodejs.org](https://nodejs.org).
    - Download the version marked **LTS** and run the installer. The usual choices are fine.
-3. In the unzipped folder, double-click:
-   - **Windows:** `Start Drift Hall.bat`
+3. In the folder, double-click:
+   - **Windows (Desktop Icon):** `Install Desktop Icon.bat` once to pin the **Drift Hall** icon to your Desktop — opens silently in a clean app window with no black terminal window.
+   - **Windows (Direct):** `Start Drift Hall.bat`
    - **Mac:** `Start Drift Hall.command`
    - **Linux:** `Start Drift Hall.sh`
-4. Your browser opens the hall. The first time, it may sit for a minute while it finishes setting up. Leave the black window open.
+4. Click **Updates** (or **`Update (N)`**) in the top-right bar anytime to check GitHub `main`, see new commits, **Update & Restart** in one click, **Pin Icon**, or **Quit** the local server.
 5. Click **Open folder** and choose the folder that has your pictures.
 
 Next time you double-click the starter, that same folder opens on its own.
